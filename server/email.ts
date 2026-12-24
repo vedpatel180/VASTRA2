@@ -179,3 +179,102 @@ export async function sendOrderConfirmationEmail(
     };
   }
 }
+
+export async function sendOrderActionEmail(
+  order: Order,
+  requestType: 'cancellation' | 'return',
+  reason: string,
+  recipientEmail: string,
+): Promise<EmailDispatchResult> {
+  const isCancel = requestType === 'cancellation';
+  const label = isCancel ? 'Cancellation Request Received' : 'Return Request Received';
+  const subject = `VASTRA — ${label} (${order.orderNumber})`;
+
+  const text = [
+    `Hello ${order.shippingAddress.recipientName},`,
+    '',
+    `We have received your ${isCancel ? 'order cancellation' : 'product return'} request for order ${order.orderNumber}.`,
+    `Reason: ${reason}`,
+    `Current Status: ${order.orderStatus.replace(/_/g, ' ')}`,
+    '',
+    isCancel
+      ? 'Our atelier team will confirm your cancellation and initiate any eligible refund within 1–2 business days.'
+      : 'Our client services team will send prepaid return instructions within 1–2 business days. Unworn items are eligible within 30 days.',
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:32px;background:#0c0c0b;color:#f5f2ec;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <table role="presentation" width="100%" style="max-width:600px;margin:0 auto;background:#141413;border:1px solid #262421;padding:32px;">
+      <tr>
+        <td>
+          <p style="margin:0;font-size:24px;letter-spacing:0.22em;color:#c7a683;">VASTRA</p>
+          <p style="margin:16px 0 4px;font-size:12px;letter-spacing:0.08em;color:#c7a683;text-transform:uppercase;">${escapeHtml(label)}</p>
+          <h1 style="margin:0 0 12px;font-size:24px;font-weight:400;color:#f5f2ec;">Order ${escapeHtml(order.orderNumber)}</h1>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#a49e95;">
+            Hello ${escapeHtml(order.shippingAddress.recipientName)}, we have logged your ${isCancel ? 'cancellation' : 'return'} request.
+          </p>
+          <div style="border-top:1px solid #262421;border-bottom:1px solid #262421;padding:14px 0;margin-bottom:18px;font-size:13px;color:#f5f2ec;">
+            <p style="margin:0 0 6px;"><strong style="color:#a49e95;">Reason:</strong> ${escapeHtml(reason)}</p>
+            <p style="margin:0;"><strong style="color:#a49e95;">Status:</strong> ${escapeHtml(order.orderStatus.replace(/_/g, ' '))}</p>
+          </div>
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#a49e95;">
+            ${
+              isCancel
+                ? 'Our team will review your cancellation and process any eligible refund within 1–2 business days.'
+                : 'Our client services team will follow up with return shipping instructions within 1–2 business days.'
+            }
+          </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  if (!isSmtpConfigured()) {
+    return {
+      sent: false,
+      mode: 'preview_only',
+      to: recipientEmail,
+      subject,
+      previewHtml: html,
+      note: 'SMTP credentials are not configured yet. Your request has been recorded.',
+    };
+  }
+
+  try {
+    const port = Number(process.env.SMTP_PORT) || 587;
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST!.trim(),
+      port,
+      secure: port === 465,
+      requireTLS: port === 587,
+      connectionTimeout: 10_000,
+      auth: {
+        user: process.env.SMTP_USER!.trim(),
+        pass: process.env.SMTP_PASS!.trim(),
+      },
+    });
+    const from = process.env.SMTP_FROM?.trim() || process.env.SMTP_USER!.trim();
+    const info = await transporter.sendMail({ from, to: recipientEmail, subject, text, html });
+    return {
+      sent: true,
+      mode: 'smtp',
+      to: recipientEmail,
+      subject,
+      messageId: info.messageId,
+      previewHtml: html,
+      note: `Update email sent to ${recipientEmail}.`,
+    };
+  } catch (err) {
+    console.error('SMTP order action email dispatch failed:', err);
+    return {
+      sent: false,
+      mode: 'preview_only',
+      to: recipientEmail,
+      subject,
+      previewHtml: html,
+      note: 'Request saved, but email delivery failed. Please check SMTP configuration.',
+    };
+  }
+}

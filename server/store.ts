@@ -99,7 +99,16 @@ export function loadStore(): StoreData {
       const raw = fs.readFileSync(STORE_PATH, 'utf8');
       const parsed = JSON.parse(raw) as StoreData;
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
+        const existingIds = new Set(parsed.products.map((p) => p.id));
+        let added = false;
+        for (const seedProduct of SEED_PRODUCTS) {
+          if (!existingIds.has(seedProduct.id)) {
+            parsed.products.push(structuredClone(seedProduct));
+            added = true;
+          }
+        }
         memoryStore = parsed;
+        if (added) saveStore(memoryStore);
         return memoryStore;
       }
     }

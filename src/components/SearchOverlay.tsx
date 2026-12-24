@@ -54,11 +54,11 @@ export function SearchOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Search VASTRA catalog"
-      className="fixed inset-0 z-50 flex flex-col bg-[#0E0D0C]/98 text-[#F2EFE9] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0C0C0B]/98 text-[#F5F2EC] backdrop-blur-sm"
     >
       <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-8">
-        <div className="flex items-center justify-between gap-4 border-b border-[#C7B08B]/60 pb-4">
-          <Search className="h-5 w-5 shrink-0 text-[#A6A096]" strokeWidth={1.5} />
+        <div className="flex items-center justify-between gap-4 border-b border-[#C7A683]/60 pb-4">
+          <Search className="h-5 w-5 shrink-0 text-[#A49E95]" strokeWidth={1.5} />
           <input
             ref={inputRef}
             type="search"
@@ -71,27 +71,27 @@ export function SearchOverlay({
               }
             }}
             placeholder={tr.searchPlaceholder}
-            className="w-full bg-transparent text-lg text-[#F2EFE9] placeholder:text-[#8C857A] focus:outline-none sm:text-xl"
+            className="w-full bg-transparent text-lg text-[#F5F2EC] placeholder:text-[#8C857A] focus:outline-none sm:text-xl"
             aria-label="Search products"
           />
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center text-[#F2EFE9] hover:bg-[#1E1C19]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center text-[#F5F2EC] hover:bg-[#1C1B19]"
             aria-label="Close search"
           >
             <X className="h-5 w-5" strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#A6A096]">
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#A49E95]">
           <span>Suggested:</span>
           {SUGGESTIONS.map((term) => (
             <button
               key={term}
               type="button"
               onClick={() => setQuery(term)}
-              className="text-[#F2EFE9] underline decoration-[#2B2925] underline-offset-4 transition-colors hover:decoration-[#C7B08B]"
+              className="text-[#F5F2EC] underline decoration-[#262421] underline-offset-4 transition-colors hover:decoration-[#C7A683]"
             >
               {term}
             </button>
@@ -100,7 +100,7 @@ export function SearchOverlay({
 
         <div className="mt-10 max-h-[65vh] overflow-y-auto pb-8">
           {matches.length === 0 ? (
-            <p className="py-12 text-center text-sm text-[#A6A096]">
+            <p className="py-12 text-center text-sm text-[#A49E95]">
               No pieces matched &ldquo;{query}&rdquo;. Try searching for cashmere, silk, linen, or trench.
             </p>
           ) : (
@@ -113,9 +113,9 @@ export function SearchOverlay({
                     onSelectProduct(product);
                     onClose();
                   }}
-                  className="group flex items-center gap-4 border-b border-[#2B2925] pb-4 text-left transition-colors hover:border-[#C7B08B]"
+                  className="group flex items-center gap-4 border-b border-[#262421] pb-4 text-left transition-colors hover:border-[#C7A683]"
                 >
-                  <div className="h-24 w-[72px] shrink-0 overflow-hidden bg-[#161513]">
+                  <div className="h-24 w-[72px] shrink-0 overflow-hidden bg-[#141413]">
                     <ProductImage
                       src={product.images[0] || ''}
                       alt={product.name}
@@ -123,11 +123,11 @@ export function SearchOverlay({
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-[#A6A096]">
+                    <p className="text-xs text-[#A49E95]">
                       {product.gender} · {product.category}
                     </p>
-                    <p className="mt-1 truncate text-sm font-medium text-[#F2EFE9]">{product.name}</p>
-                    <p className="mt-1 text-xs tabular-nums text-[#C7B08B]">{money(product.priceCents)}</p>
+                    <p className="mt-1 truncate text-sm font-medium text-[#F5F2EC]">{product.name}</p>
+                    <p className="mt-1 text-xs tabular-nums text-[#C7A683]">{money(product.priceCents)}</p>
                   </div>
                 </button>
               ))}
@@ -142,7 +142,7 @@ export function SearchOverlay({
                   onSubmitQuery(query);
                   onClose();
                 }}
-                className="border border-[#F2EFE9] px-6 py-3 text-xs font-medium tracking-[0.06em] text-[#F2EFE9] transition-colors hover:bg-[#F2EFE9] hover:text-[#0E0D0C]"
+                className="border border-[#F5F2EC] px-6 py-3 text-xs font-medium tracking-[0.06em] text-[#F5F2EC] transition-colors hover:bg-[#F5F2EC] hover:text-[#0C0C0B]"
               >
                 View all results for &ldquo;{query}&rdquo;
               </button>

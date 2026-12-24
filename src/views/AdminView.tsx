@@ -67,7 +67,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   const [cMin, setCMin] = useState('200');
 
   const compactInput =
-    'h-10 border border-[#2B2925] bg-[#0E0D0C] px-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A] focus:border-[#C7B08B] focus:outline-none';
+    'h-10 border border-[#262421] bg-[#0C0C0B] px-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A] focus:border-[#C7A683] focus:outline-none';
 
   const loadOverview = useCallback(async () => {
     const overview = await api.getAdminOverview();
@@ -118,18 +118,18 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   };
 
   if (statusMode === 'loading') {
-    return <div className="mx-auto max-w-md px-4 py-24 text-center text-sm text-[#A6A096]">Loading console...</div>;
+    return <div className="mx-auto max-w-md px-4 py-24 text-center text-sm text-[#A49E95]">Loading console...</div>;
   }
 
   if (statusMode !== 'authenticated') {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <div className="border border-[#2B2925] bg-[#161513] p-8">
-          <ShieldCheck className="h-6 w-6 text-[#C7B08B]" strokeWidth={1.5} />
-          <h1 className="font-display mt-4 text-3xl font-normal text-[#F2EFE9]">
+        <div className="border border-[#262421] bg-[#141413] p-8">
+          <ShieldCheck className="h-6 w-6 text-[#C7A683]" strokeWidth={1.5} />
+          <h1 className="font-display mt-4 text-3xl font-normal text-[#F5F2EC]">
             {statusMode === 'claim_required' ? 'Set up admin access' : 'Admin sign in'}
           </h1>
-          <p className="mt-2 text-xs leading-relaxed text-[#A6A096]">
+          <p className="mt-2 text-xs leading-relaxed text-[#A49E95]">
             {statusMode === 'claim_required'
               ? 'First-run setup: choose an administrator password (minimum 8 characters) to lock this console. Setting ADMIN_PASSCODE in environment secrets overrides this hash.'
               : 'Enter your administrator password to manage catalog inventory, orders, coupons, and audit logs.'}
@@ -137,7 +137,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
 
           <form onSubmit={handleClaimOrLogin} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="admin-pass" className="block text-xs text-[#A6A096]">
+              <label htmlFor="admin-pass" className="block text-xs text-[#A49E95]">
                 Administrator password
               </label>
               <input
@@ -147,11 +147,11 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                 minLength={statusMode === 'claim_required' ? 8 : 1}
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
-                className="mt-1.5 h-11 w-full border border-[#2B2925] bg-[#0E0D0C] px-3 text-sm text-[#F2EFE9] focus:border-[#C7B08B] focus:outline-none"
+                className="mt-1.5 h-11 w-full border border-[#262421] bg-[#0C0C0B] px-3 text-sm text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
               />
             </div>
             {authError && <p role="alert" className="text-xs text-[#E07A7A]">{authError}</p>}
-            <button type="submit" className="h-11 w-full bg-[#F2EFE9] text-xs font-medium tracking-[0.08em] text-[#0E0D0C]">
+            <button type="submit" className="h-11 w-full bg-[#F5F2EC] text-xs font-medium tracking-[0.08em] text-[#0C0C0B]">
               {statusMode === 'claim_required' ? 'Claim & enter console' : 'Enter console'}
             </button>
           </form>
@@ -211,10 +211,10 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-12">
-      <div className="flex flex-col justify-between gap-4 border-b border-[#2B2925] pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#262421] pb-6 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs text-[#C7B08B]">VASTRA Management</p>
-          <h1 className="font-display mt-1 text-4xl font-normal text-[#F2EFE9]">Administration console</h1>
+          <p className="text-xs text-[#C7A683]">VASTRA Management</p>
+          <h1 className="font-display mt-1 text-4xl font-normal text-[#F5F2EC]">Administration console</h1>
         </div>
         <button
           type="button"
@@ -223,7 +223,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
             setData(null);
             setStatusMode('login');
           }}
-          className="inline-flex h-10 items-center gap-2 border border-[#2B2925] px-4 text-xs text-[#F2EFE9] hover:border-[#C7B08B]"
+          className="inline-flex h-10 items-center gap-2 border border-[#262421] px-4 text-xs text-[#F5F2EC] hover:border-[#C7A683]"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span>Lock console</span>
@@ -231,7 +231,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
       </div>
 
       {/* Tabs */}
-      <div className="mt-6 flex flex-wrap gap-6 border-b border-[#2B2925]">
+      <div className="mt-6 flex flex-wrap gap-6 border-b border-[#262421]">
         {[
           { id: 'overview', label: 'Overview' },
           { id: 'products', label: `Products (${data.stats.productCount})` },
@@ -248,7 +248,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
               setFeedback('');
             }}
             className={`pb-3 text-xs font-medium tracking-[0.04em] ${
-              tab === t.id ? 'border-b border-[#C7B08B] text-[#F2EFE9]' : 'text-[#A6A096]'
+              tab === t.id ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
             }`}
           >
             {t.label}
@@ -256,7 +256,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
         ))}
       </div>
 
-      {feedback && <p className="mt-4 text-xs text-[#C7B08B]">{feedback}</p>}
+      {feedback && <p className="mt-4 text-xs text-[#C7A683]">{feedback}</p>}
 
       {tab === 'overview' && (
         <div className="mt-8 space-y-10">
@@ -267,48 +267,48 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
               { label: 'Registered clients', value: String(data.stats.customerCount) },
               { label: 'Low-stock alerts', value: String(data.stats.lowStockCount) },
             ].map((kpi) => (
-              <div key={kpi.label} className="border border-[#2B2925] bg-[#161513] p-5">
-                <p className="text-xs text-[#A6A096]">{kpi.label}</p>
-                <p className="font-display mt-2 text-3xl tabular-nums text-[#F2EFE9]">{kpi.value}</p>
+              <div key={kpi.label} className="border border-[#262421] bg-[#141413] p-5">
+                <p className="text-xs text-[#A49E95]">{kpi.label}</p>
+                <p className="font-display mt-2 text-3xl tabular-nums text-[#F5F2EC]">{kpi.value}</p>
               </div>
             ))}
           </div>
 
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="border border-[#2B2925] bg-[#161513] p-6 lg:col-span-8">
-              <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">Revenue by day (USD)</h2>
+            <div className="border border-[#262421] bg-[#141413] p-6 lg:col-span-8">
+              <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">Revenue by day (USD)</h2>
               <div className="mt-6 h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.revenueByDay}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2B2925" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#A6A096' }} stroke="#2B2925" />
-                    <YAxis tick={{ fontSize: 11, fill: '#A6A096' }} stroke="#2B2925" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#262421" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#A49E95' }} stroke="#262421" />
+                    <YAxis tick={{ fontSize: 11, fill: '#A49E95' }} stroke="#262421" />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#0E0D0C',
-                        border: '1px solid #2B2925',
-                        color: '#F2EFE9',
+                        backgroundColor: '#0C0C0B',
+                        border: '1px solid #262421',
+                        color: '#F5F2EC',
                         fontSize: 12,
                       }}
-                      cursor={{ fill: '#1E1C19' }}
+                      cursor={{ fill: '#1C1B19' }}
                     />
-                    <Bar dataKey="revenue" fill="#C7B08B" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="revenue" fill="#C7A683" radius={[0, 0, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="border border-[#2B2925] bg-[#161513] p-6 lg:col-span-4">
-              <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">Low-stock alerts</h2>
+            <div className="border border-[#262421] bg-[#141413] p-6 lg:col-span-4">
+              <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">Low-stock alerts</h2>
               {data.lowStockAlerts.length === 0 ? (
-                <p className="mt-4 text-xs text-[#A6A096]">All variants are comfortably stocked.</p>
+                <p className="mt-4 text-xs text-[#A49E95]">All variants are comfortably stocked.</p>
               ) : (
-                <ul className="mt-4 divide-y divide-[#2B2925] text-xs">
+                <ul className="mt-4 divide-y divide-[#262421] text-xs">
                   {data.lowStockAlerts.slice(0, 8).map((alert) => (
                     <li key={alert.variantId} className="flex items-center justify-between gap-2 py-2.5">
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-[#F2EFE9]">{alert.productName}</p>
-                        <p className="text-[#A6A096]">{alert.label}</p>
+                        <p className="truncate font-medium text-[#F5F2EC]">{alert.productName}</p>
+                        <p className="text-[#A49E95]">{alert.label}</p>
                       </div>
                       <span className="shrink-0 font-mono tabular-nums text-[#E07A7A]">{alert.stock} left</span>
                     </li>
@@ -322,9 +322,9 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
 
       {tab === 'products' && (
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
-          <form onSubmit={handleCreateProduct} className="space-y-3 border border-[#2B2925] bg-[#161513] p-6 lg:col-span-4">
-            <h2 className="flex items-center gap-2 text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">
-              <Plus className="h-3.5 w-3.5 text-[#C7B08B]" />
+          <form onSubmit={handleCreateProduct} className="space-y-3 border border-[#262421] bg-[#141413] p-6 lg:col-span-4">
+            <h2 className="flex items-center gap-2 text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">
+              <Plus className="h-3.5 w-3.5 text-[#C7A683]" />
               <span>Add product</span>
             </h2>
             <input required value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Product title" className={`${compactInput} w-full`} />
@@ -352,8 +352,8 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
               <option value="/src/assets/images/product_champagne_dress_1798097181885.jpg">Studio: Champagne Satin Gown</option>
               <option value="/src/assets/images/product_linen_blazer_1798097183077.jpg">Studio: Linen Blazer</option>
             </select>
-            <textarea required minLength={10} rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Editorial description" className="w-full border border-[#2B2925] bg-[#0E0D0C] p-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A]" />
-            <button type="submit" className="h-10 w-full bg-[#F2EFE9] text-xs font-medium text-[#0E0D0C]">
+            <textarea required minLength={10} rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Editorial description" className="w-full border border-[#262421] bg-[#0C0C0B] p-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]" />
+            <button type="submit" className="h-10 w-full bg-[#F5F2EC] text-xs font-medium text-[#0C0C0B]">
               Publish piece
             </button>
           </form>
@@ -361,7 +361,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
           <div className="overflow-x-auto lg:col-span-8">
             <table className="w-full border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-[#2B2925] text-[#A6A096]">
+                <tr className="border-b border-[#262421] text-[#A49E95]">
                   <th className="py-3 pr-4 font-medium">Piece</th>
                   <th className="py-3 pr-4 font-medium">SKU</th>
                   <th className="py-3 pr-4 font-medium">Price</th>
@@ -369,12 +369,12 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                   <th className="py-3 font-medium">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#2B2925]">
+              <tbody className="divide-y divide-[#262421]">
                 {data.products.filter((p) => p.active).map((product) => (
                   <tr key={product.id}>
-                    <td className="py-3 pr-4 font-medium text-[#F2EFE9]">{product.name}</td>
-                    <td className="py-3 pr-4 font-mono text-[#A6A096]">{product.sku}</td>
-                    <td className="py-3 pr-4 tabular-nums text-[#F2EFE9]">{money(product.priceCents)}</td>
+                    <td className="py-3 pr-4 font-medium text-[#F5F2EC]">{product.name}</td>
+                    <td className="py-3 pr-4 font-mono text-[#A49E95]">{product.sku}</td>
+                    <td className="py-3 pr-4 tabular-nums text-[#F5F2EC]">{money(product.priceCents)}</td>
                     <td className="py-3 pr-4">
                       <div className="flex flex-wrap gap-2">
                         {product.variants.slice(0, 3).map((v) => (
@@ -386,7 +386,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                               await loadOverview();
                               onCatalogChanged();
                             }}
-                            className="border border-[#2B2925] px-2 py-1 text-[11px] text-[#F2EFE9] hover:border-[#C7B08B]"
+                            className="border border-[#262421] px-2 py-1 text-[11px] text-[#F5F2EC] hover:border-[#C7A683]"
                             title="Click to restock +5"
                           >
                             {v.size}: <span className="tabular-nums">{v.stock}</span> (+5)
@@ -403,7 +403,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                           onCatalogChanged();
                         }}
                         aria-label={`Archive ${product.name}`}
-                        className="p-1.5 text-[#A6A096] hover:text-[#E07A7A]"
+                        className="p-1.5 text-[#A49E95] hover:text-[#E07A7A]"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -420,7 +420,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
         <div className="mt-8 overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-[#2B2925] text-[#A6A096]">
+              <tr className="border-b border-[#262421] text-[#A49E95]">
                 <th className="py-3 pr-4 font-medium">Order</th>
                 <th className="py-3 pr-4 font-medium">Client</th>
                 <th className="py-3 pr-4 font-medium">Total</th>
@@ -428,13 +428,13 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                 <th className="py-3 font-medium">Fulfillment status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#2B2925]">
+            <tbody className="divide-y divide-[#262421]">
               {data.orders.map((order) => (
                 <tr key={order.id}>
-                  <td className="py-3 pr-4 font-mono text-[#C7B08B]">{order.orderNumber}</td>
-                  <td className="py-3 pr-4 text-[#A6A096]">{order.customerEmail}</td>
-                  <td className="py-3 pr-4 tabular-nums text-[#F2EFE9]">{money(order.totalCents)}</td>
-                  <td className="py-3 pr-4 text-[#A6A096]">{order.paymentStatus.replace(/_/g, ' ')}</td>
+                  <td className="py-3 pr-4 font-mono text-[#C7A683]">{order.orderNumber}</td>
+                  <td className="py-3 pr-4 text-[#A49E95]">{order.customerEmail}</td>
+                  <td className="py-3 pr-4 tabular-nums text-[#F5F2EC]">{money(order.totalCents)}</td>
+                  <td className="py-3 pr-4 text-[#A49E95]">{order.paymentStatus.replace(/_/g, ' ')}</td>
                   <td className="py-3">
                     <select
                       aria-label={`Update status for ${order.orderNumber}`}
@@ -444,7 +444,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                         await loadOverview();
                         setFeedback(`Updated ${order.orderNumber} status.`);
                       }}
-                      className="h-8 border border-[#2B2925] bg-[#161513] px-2 text-xs text-[#F2EFE9]"
+                      className="h-8 border border-[#262421] bg-[#141413] px-2 text-xs text-[#F5F2EC]"
                     >
                       <option value="confirmed">confirmed</option>
                       <option value="preparing">preparing</option>
@@ -465,8 +465,8 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
 
       {tab === 'coupons' && (
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
-          <form onSubmit={handleCreateCoupon} className="space-y-3 border border-[#2B2925] bg-[#161513] p-6 lg:col-span-4">
-            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">Create coupon</h2>
+          <form onSubmit={handleCreateCoupon} className="space-y-3 border border-[#262421] bg-[#141413] p-6 lg:col-span-4">
+            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">Create coupon</h2>
             <input required value={cCode} onChange={(e) => setCCode(e.target.value.toUpperCase())} placeholder="Code (e.g. WINTER15)" className={`${compactInput} w-full font-mono uppercase`} />
             <input required value={cDesc} onChange={(e) => setCDesc(e.target.value)} placeholder="Description" className={`${compactInput} w-full`} />
             <div className="grid grid-cols-3 gap-2">
@@ -477,20 +477,20 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
               <input required type="number" min="1" value={cValue} onChange={(e) => setCValue(e.target.value)} placeholder="Value" className={compactInput} />
               <input required type="number" min="0" value={cMin} onChange={(e) => setCMin(e.target.value)} placeholder="Min $" className={compactInput} />
             </div>
-            <button type="submit" className="h-10 w-full bg-[#F2EFE9] text-xs font-medium text-[#0E0D0C]">
+            <button type="submit" className="h-10 w-full bg-[#F5F2EC] text-xs font-medium text-[#0C0C0B]">
               Save coupon
             </button>
           </form>
 
           <div className="lg:col-span-8">
-            <ul className="divide-y divide-[#2B2925] border-y border-[#2B2925] text-sm">
+            <ul className="divide-y divide-[#262421] border-y border-[#262421] text-sm">
               {data.coupons.map((c) => (
                 <li key={c.code} className="flex items-center justify-between py-4">
                   <div>
-                    <p className="font-mono text-xs font-medium text-[#C7B08B]">{c.code}</p>
-                    <p className="mt-1 text-xs text-[#A6A096]">{c.description}</p>
+                    <p className="font-mono text-xs font-medium text-[#C7A683]">{c.code}</p>
+                    <p className="mt-1 text-xs text-[#A49E95]">{c.description}</p>
                   </div>
-                  <p className="text-xs tabular-nums text-[#A6A096]">Used {c.usageCount}×</p>
+                  <p className="text-xs tabular-nums text-[#A49E95]">Used {c.usageCount}×</p>
                 </li>
               ))}
             </ul>
@@ -501,39 +501,39 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
       {tab === 'moderation' && (
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-2">
           <div>
-            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">Support requests</h2>
-            <ul className="mt-4 divide-y divide-[#2B2925] border-y border-[#2B2925] text-xs">
+            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">Support requests</h2>
+            <ul className="mt-4 divide-y divide-[#262421] border-y border-[#262421] text-xs">
               {data.supportRequests.map((t) => (
                 <li key={t.id} className="space-y-2 py-4">
                   <div className="flex justify-between">
-                    <strong className="text-[#F2EFE9]">{t.subject}</strong>
+                    <strong className="text-[#F5F2EC]">{t.subject}</strong>
                     <select
                       value={t.status}
                       onChange={async (e) => {
                         await api.adminUpdateSupport(t.id, e.target.value as 'open' | 'in_progress' | 'resolved');
                         await loadOverview();
                       }}
-                      className="border border-[#2B2925] bg-[#161513] px-2 py-0.5 text-[11px] text-[#F2EFE9]"
+                      className="border border-[#262421] bg-[#141413] px-2 py-0.5 text-[11px] text-[#F5F2EC]"
                     >
                       <option value="open">open</option>
                       <option value="in_progress">in progress</option>
                       <option value="resolved">resolved</option>
                     </select>
                   </div>
-                  <p className="text-[#A6A096]">{t.name} · {t.email}</p>
-                  <p className="text-[#F2EFE9]">{t.message}</p>
+                  <p className="text-[#A49E95]">{t.name} · {t.email}</p>
+                  <p className="text-[#F5F2EC]">{t.message}</p>
                 </li>
               ))}
             </ul>
           </div>
 
           <div>
-            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">Client reviews</h2>
-            <ul className="mt-4 divide-y divide-[#2B2925] border-y border-[#2B2925] text-xs">
+            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">Client reviews</h2>
+            <ul className="mt-4 divide-y divide-[#262421] border-y border-[#262421] text-xs">
               {data.reviews.map((r) => (
                 <li key={r.id} className="space-y-1.5 py-4">
                   <div className="flex items-center justify-between">
-                    <strong className="text-[#F2EFE9]">{r.authorName} · {r.rating}/5</strong>
+                    <strong className="text-[#F5F2EC]">{r.authorName} · {r.rating}/5</strong>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -541,7 +541,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                           await api.adminModerateReview(r.id, 'approved');
                           await loadOverview();
                         }}
-                        className={`underline ${r.status === 'approved' ? 'text-[#C7B08B]' : 'text-[#A6A096]'}`}
+                        className={`underline ${r.status === 'approved' ? 'text-[#C7A683]' : 'text-[#A49E95]'}`}
                       >
                         Approve
                       </button>
@@ -551,13 +551,13 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                           await api.adminModerateReview(r.id, 'rejected');
                           await loadOverview();
                         }}
-                        className={`underline ${r.status === 'rejected' ? 'text-[#E07A7A]' : 'text-[#A6A096]'}`}
+                        className={`underline ${r.status === 'rejected' ? 'text-[#E07A7A]' : 'text-[#A49E95]'}`}
                       >
                         Hide
                       </button>
                     </div>
                   </div>
-                  <p className="text-[#A6A096]">{r.title} — {r.body}</p>
+                  <p className="text-[#A49E95]">{r.title} — {r.body}</p>
                 </li>
               ))}
             </ul>
@@ -566,13 +566,13 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
       )}
 
       {tab === 'logs' && (
-        <ul className="mt-8 divide-y divide-[#2B2925] border-y border-[#2B2925] text-xs">
+        <ul className="mt-8 divide-y divide-[#262421] border-y border-[#262421] text-xs">
           {data.auditLogs.map((log) => (
             <li key={log.id} className="flex flex-col justify-between gap-1 py-3 sm:flex-row">
-              <span className="text-[#F2EFE9]">
-                <strong className="text-[#C7B08B]">{log.action}</strong> · {log.details}
+              <span className="text-[#F5F2EC]">
+                <strong className="text-[#C7A683]">{log.action}</strong> · {log.details}
               </span>
-              <span className="font-mono text-[#A6A096]">
+              <span className="font-mono text-[#A49E95]">
                 {log.actorEmail} · {log.createdAt.slice(0, 19).replace('T', ' ')}
               </span>
             </li>

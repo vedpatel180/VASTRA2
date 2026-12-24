@@ -34,12 +34,16 @@ export const LANGUAGES: LanguageOption[] = [
 ];
 
 export interface TranslationStrings {
+  navAll: string;
   navShop: string;
   navWomen: string;
   navMen: string;
   navCollections: string;
   navAbout: string;
+  searchLabel: string;
   bag: string;
+  newArrivalLine1: string;
+  newArrivalLine2: string;
   heroSeason: string;
   heroTitle: string;
   heroSubtitle: string;
@@ -74,16 +78,20 @@ export interface TranslationStrings {
 
 const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
   en: {
+    navAll: 'All',
     navShop: 'Shop',
     navWomen: 'Women',
     navMen: 'Men',
     navCollections: 'Collections',
     navAbout: 'About',
+    searchLabel: 'Search',
     bag: 'Bag',
+    newArrivalLine1: 'New',
+    newArrivalLine2: 'Arrival',
     heroSeason: 'Autumn / Winter 2026',
-    heroTitle: 'Quiet tailoring in natural form',
-    heroSubtitle: 'Architectural outerwear, Italian wool-cashmere, and 22-momme mulberry silk cut for enduring wardrobes.',
-    heroCta: 'Shop the collection',
+    heroTitle: 'Quiet\nThe Form',
+    heroSubtitle: 'Sculpted outerwear, mulberry silk, and leather objects cut for enduring wardrobes.',
+    heroCta: 'Explore collection',
     heroSecondaryCta: 'New arrivals',
     featuredKicker: 'Curated selection',
     featuredTitle: 'Featured pieces',
@@ -113,15 +121,19 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     footerTagline: 'Quiet architectural garments cut from natural European fibers—crafted in small seasonal editions for lasting wear.',
   },
   hi: {
+    navAll: 'सभी',
     navShop: 'शॉप',
     navWomen: 'महिला',
     navMen: 'पुरुष',
     navCollections: 'कलेक्शन',
     navAbout: 'हमारे बारे में',
+    searchLabel: 'खोजें',
     bag: 'बैग',
+    newArrivalLine1: 'नए',
+    newArrivalLine2: 'आगमन',
     heroSeason: 'शरद / शीत 2026',
-    heroTitle: 'प्राकृतिक स्वरूप में शांत टेलरिंग',
-    heroSubtitle: 'आर्किटेक्चरल आउटरवियर, इतालवी वूल-कश्मीरी और 22-मॉम मलबरी सिल्क से तैयार कालातीत परिधान।',
+    heroTitle: 'शांत\nसिल्हूट',
+    heroSubtitle: 'आर्किटेक्चरल आउटरवियर, मलबरी सिल्क और लेदर एक्सेसरीज़ से तैयार कालातीत परिधान।',
     heroCta: 'कलेक्शन देखें',
     heroSecondaryCta: 'नए आगमन',
     featuredKicker: 'चुनिंदा संग्रह',
@@ -152,15 +164,19 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     footerTagline: 'प्राकृतिक यूरोपीय रेशों से निर्मित शांत आर्किटेक्चरल परिधान—लंबे समय तक पहनने के लिए सीमित संस्करण।',
   },
   fr: {
+    navAll: 'Tout',
     navShop: 'Boutique',
     navWomen: 'Femme',
     navMen: 'Homme',
     navCollections: 'Collections',
     navAbout: 'Maison',
+    searchLabel: 'Chercher',
     bag: 'Panier',
+    newArrivalLine1: 'Nouveaux',
+    newArrivalLine2: 'Arrivages',
     heroSeason: 'Automne / Hiver 2026',
-    heroTitle: 'La coupe silencieuse en forme naturelle',
-    heroSubtitle: 'Manteaux architecturaux, laine-cachemire italienne et soie de mûrier 22 mommes taillés pour durer.',
+    heroTitle: 'L’Allure\nSilencieuse',
+    heroSubtitle: 'Manteaux sculptés, soie de mûrier et maroquinerie conçus pour durer.',
     heroCta: 'Découvrir la collection',
     heroSecondaryCta: 'Nouveautés',
     featuredKicker: 'Sélection éditoriale',
@@ -191,15 +207,19 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     footerTagline: 'Vêtements architecturaux coupés dans des fibres naturelles européennes en éditions limitées.',
   },
   ar: {
+    navAll: 'الكل',
     navShop: 'المتجر',
     navWomen: 'نساء',
     navMen: 'رجال',
     navCollections: 'المجموعات',
     navAbout: 'عن الدار',
+    searchLabel: 'بحث',
     bag: 'الحقيبة',
+    newArrivalLine1: 'وصل',
+    newArrivalLine2: 'حديثاً',
     heroSeason: 'خريف / شتاء 2026',
-    heroTitle: 'خياطة هادئة بخطوط طبيعية',
-    heroSubtitle: 'معاطف معمارية وصوف وكشمير إيطالي وحرير التوت الفاخر المصمم لإطلالة خالدة.',
+    heroTitle: 'أناقة\nبصمت',
+    heroSubtitle: 'معاطف معمارية وحرير التوت وإكسسوارات جلدية فاخرة لإطلالة خالدة.',
     heroCta: 'تسوّق المجموعة',
     heroSecondaryCta: 'وصل حديثاً',
     featuredKicker: 'مختارات الدار',

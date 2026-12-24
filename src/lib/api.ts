@@ -88,7 +88,7 @@ export const api = {
       body: JSON.stringify({ orderNumber, email }),
     }),
   requestOrderAction: (orderNumber: string, email: string, requestType: 'cancellation' | 'return', reason: string) =>
-    request<{ order: Order }>('/api/orders/request', {
+    request<{ order: Order; emailDelivery?: EmailDeliveryInfo }>('/api/orders/request', {
       method: 'POST',
       body: JSON.stringify({ orderNumber, email, requestType, reason }),
     }),

@@ -1,5 +1,6 @@
 import { LogOut, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { OrderActionPanel } from '../components/OrderActionPanel';
 import { api, setAuthToken } from '../lib/api';
 import { signInWithGoogleForIdToken } from '../lib/firebase';
 import { useLocale } from '../lib/locale-context';
@@ -10,6 +11,7 @@ interface AccountViewProps {
   orders: Order[];
   onAuthenticated: (user: UserProfile, token: string) => void;
   onUserUpdated: (user: UserProfile) => void;
+  onOrderUpdated?: (order: Order) => void;
   onLogout: () => void;
   onOpenWishlist: () => void;
 }
@@ -19,6 +21,7 @@ export function AccountView({
   orders,
   onAuthenticated,
   onUserUpdated,
+  onOrderUpdated,
   onLogout,
   onOpenWishlist,
 }: AccountViewProps) {
@@ -48,9 +51,9 @@ export function AccountView({
   const [addrCountry, setAddrCountry] = useState('United States');
 
   const inputClass =
-    'mt-1.5 h-11 w-full border border-[#2B2925] bg-[#161513] px-3 text-sm text-[#F2EFE9] placeholder:text-[#8C857A] focus:border-[#C7B08B] focus:outline-none';
+    'mt-1.5 h-11 w-full border border-[#262421] bg-[#141413] px-3 text-sm text-[#F5F2EC] placeholder:text-[#8C857A] focus:border-[#C7A683] focus:outline-none';
   const compactInputClass =
-    'h-10 border border-[#2B2925] bg-[#0E0D0C] px-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A] focus:border-[#C7B08B] focus:outline-none';
+    'h-10 border border-[#262421] bg-[#0C0C0B] px-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A] focus:border-[#C7A683] focus:outline-none';
 
   if (!user) {
     const handleAuth = async (e: FormEvent) => {
@@ -104,15 +107,15 @@ export function AccountView({
 
     return (
       <div className="mx-auto max-w-md px-4 py-16 sm:py-24">
-        <p className="text-xs text-[#C7B08B]">VASTRA Client Account</p>
-        <h1 className="font-display mt-1 text-4xl font-normal text-[#F2EFE9]">
+        <p className="text-xs text-[#C7A683]">VASTRA Client Account</p>
+        <h1 className="font-display mt-1 text-4xl font-normal text-[#F5F2EC]">
           {authMode === 'login' ? 'Sign in' : 'Create account'}
         </h1>
-        <p className="mt-2 text-sm text-[#A6A096]">
+        <p className="mt-2 text-sm text-[#A49E95]">
           Access order history, saved addresses, and synced wishlist. Passwords are secured with salted scrypt hashing.
         </p>
 
-        <div className="mt-6 flex border-b border-[#2B2925]">
+        <div className="mt-6 flex border-b border-[#262421]">
           <button
             type="button"
             onClick={() => {
@@ -120,7 +123,7 @@ export function AccountView({
               setAuthError('');
             }}
             className={`pb-3 pr-6 text-xs font-medium tracking-[0.06em] ${
-              authMode === 'login' ? 'border-b border-[#C7B08B] text-[#F2EFE9]' : 'text-[#A6A096]'
+              authMode === 'login' ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
             }`}
           >
             Sign in
@@ -132,7 +135,7 @@ export function AccountView({
               setAuthError('');
             }}
             className={`pb-3 px-6 text-xs font-medium tracking-[0.06em] ${
-              authMode === 'register' ? 'border-b border-[#C7B08B] text-[#F2EFE9]' : 'text-[#A6A096]'
+              authMode === 'register' ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
             }`}
           >
             Register
@@ -143,21 +146,21 @@ export function AccountView({
           {authMode === 'register' && (
             <>
               <div>
-                <label htmlFor="acc-name" className="block text-xs text-[#A6A096]">Full name</label>
+                <label htmlFor="acc-name" className="block text-xs text-[#A49E95]">Full name</label>
                 <input id="acc-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} />
               </div>
               <div>
-                <label htmlFor="acc-phone" className="block text-xs text-[#A6A096]">Phone (optional)</label>
+                <label htmlFor="acc-phone" className="block text-xs text-[#A49E95]">Phone (optional)</label>
                 <input id="acc-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
               </div>
             </>
           )}
           <div>
-            <label htmlFor="acc-email" className="block text-xs text-[#A6A096]">Email address</label>
+            <label htmlFor="acc-email" className="block text-xs text-[#A49E95]">Email address</label>
             <input id="acc-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
           </div>
           <div>
-            <label htmlFor="acc-password" className="block text-xs text-[#A6A096]">
+            <label htmlFor="acc-password" className="block text-xs text-[#A49E95]">
               Password {authMode === 'register' && '(minimum 8 characters)'}
             </label>
             <input
@@ -176,23 +179,23 @@ export function AccountView({
           <button
             type="submit"
             disabled={submitting}
-            className="h-12 w-full bg-[#F2EFE9] text-xs font-medium tracking-[0.08em] text-[#0E0D0C] transition-colors hover:bg-[#DDD7CC] disabled:opacity-50"
+            className="h-12 w-full bg-[#F5F2EC] text-xs font-medium tracking-[0.08em] text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC] disabled:opacity-50"
           >
             {submitting ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
 
-        <div className="my-6 flex items-center gap-3 text-xs text-[#A6A096]">
-          <span className="h-px flex-1 bg-[#2B2925]" />
+        <div className="my-6 flex items-center gap-3 text-xs text-[#A49E95]">
+          <span className="h-px flex-1 bg-[#262421]" />
           <span>or</span>
-          <span className="h-px flex-1 bg-[#2B2925]" />
+          <span className="h-px flex-1 bg-[#262421]" />
         </div>
 
         <button
           type="button"
           disabled={submitting}
           onClick={() => void handleGoogleSignIn()}
-          className="flex h-12 w-full items-center justify-center gap-2 border border-[#F2EFE9]/70 bg-[#161513] text-xs font-medium tracking-[0.06em] text-[#F2EFE9] transition-colors hover:border-[#C7B08B] hover:bg-[#1E1C19] disabled:opacity-50"
+          className="flex h-12 w-full items-center justify-center gap-2 border border-[#F5F2EC]/70 bg-[#141413] text-xs font-medium tracking-[0.06em] text-[#F5F2EC] transition-colors hover:border-[#C7A683] hover:bg-[#1C1B19] disabled:opacity-50"
         >
           <span>Continue with Google</span>
         </button>
@@ -264,19 +267,19 @@ export function AccountView({
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-8 lg:py-16">
-      <div className="flex flex-col justify-between gap-4 border-b border-[#2B2925] pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#262421] pb-6 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs text-[#A6A096]">Signed in as {user.email}</p>
-          <h1 className="font-display mt-1 text-4xl font-normal text-[#F2EFE9]">{user.fullName}</h1>
+          <p className="text-xs text-[#A49E95]">Signed in as {user.email}</p>
+          <h1 className="font-display mt-1 text-4xl font-normal text-[#F5F2EC]">{user.fullName}</h1>
         </div>
         <div className="flex items-center gap-4">
-          <button type="button" onClick={onOpenWishlist} className="text-xs text-[#C7B08B] underline underline-offset-4">
+          <button type="button" onClick={onOpenWishlist} className="text-xs text-[#C7A683] underline underline-offset-4">
             View wishlist ({user.wishlist.length})
           </button>
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex h-10 items-center gap-2 border border-[#2B2925] px-4 text-xs text-[#F2EFE9] hover:border-[#C7B08B]"
+            className="inline-flex h-10 items-center gap-2 border border-[#262421] px-4 text-xs text-[#F5F2EC] hover:border-[#C7A683]"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign out</span>
@@ -284,7 +287,7 @@ export function AccountView({
         </div>
       </div>
 
-      <div className="mt-6 flex gap-6 border-b border-[#2B2925]">
+      <div className="mt-6 flex gap-6 border-b border-[#262421]">
         {[
           { id: 'orders', label: `Orders (${orders.length})` },
           { id: 'profile', label: 'Profile & preferences' },
@@ -298,7 +301,7 @@ export function AccountView({
               setFeedback('');
             }}
             className={`pb-3 text-xs font-medium tracking-[0.04em] ${
-              tab === t.id ? 'border-b border-[#C7B08B] text-[#F2EFE9]' : 'text-[#A6A096]'
+              tab === t.id ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
             }`}
           >
             {t.label}
@@ -306,29 +309,34 @@ export function AccountView({
         ))}
       </div>
 
-      {feedback && <p className="mt-5 text-xs text-[#C7B08B]">{feedback}</p>}
+      {feedback && <p className="mt-5 text-xs text-[#C7A683]">{feedback}</p>}
 
       {tab === 'orders' && (
         <div className="mt-8 space-y-6">
           {orders.length === 0 ? (
-            <p className="text-sm text-[#A6A096]">No orders placed under this account yet.</p>
+            <p className="text-sm text-[#A49E95]">No orders placed under this account yet.</p>
           ) : (
             orders.map((order) => (
-              <div key={order.id} className="border border-[#2B2925] bg-[#161513] p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A6A096]">
+              <div key={order.id} className="border border-[#262421] bg-[#141413] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A49E95]">
                   <span>
-                    <strong className="font-mono text-[#C7B08B]">{order.orderNumber}</strong> ·{' '}
+                    <strong className="font-mono text-[#C7A683]">{order.orderNumber}</strong> ·{' '}
                     {order.createdAt.slice(0, 10)} · {order.orderStatus.replace(/_/g, ' ')}
                   </span>
-                  <span className="font-medium tabular-nums text-[#F2EFE9]">{money(order.totalCents)}</span>
+                  <span className="font-medium tabular-nums text-[#F5F2EC]">{money(order.totalCents)}</span>
                 </div>
-                <ul className="mt-4 space-y-1 text-sm text-[#F2EFE9]">
+                <ul className="mt-4 space-y-1 text-sm text-[#F5F2EC]">
                   {order.items.map((item) => (
                     <li key={`${item.productId}-${item.variantId}`}>
                       {item.productName} ({item.colorName} / {item.size}) × {item.quantity}
                     </li>
                   ))}
                 </ul>
+                <OrderActionPanel
+                  order={order}
+                  compact
+                  onUpdated={(updated) => onOrderUpdated?.(updated)}
+                />
               </div>
             ))
           )}
@@ -338,20 +346,20 @@ export function AccountView({
       {tab === 'profile' && (
         <form onSubmit={handleSaveProfile} className="mt-8 max-w-lg space-y-5">
           <div>
-            <label htmlFor="prof-name" className="block text-xs text-[#A6A096]">Full name</label>
+            <label htmlFor="prof-name" className="block text-xs text-[#A49E95]">Full name</label>
             <input id="prof-name" required value={profName} onChange={(e) => setProfName(e.target.value)} className={inputClass} />
           </div>
           <div>
-            <label htmlFor="prof-phone" className="block text-xs text-[#A6A096]">Phone</label>
+            <label htmlFor="prof-phone" className="block text-xs text-[#A49E95]">Phone</label>
             <input id="prof-phone" value={profPhone} onChange={(e) => setProfPhone(e.target.value)} className={inputClass} />
           </div>
-          <div className="space-y-2.5 border-t border-[#2B2925] pt-4 text-sm text-[#F2EFE9]">
+          <div className="space-y-2.5 border-t border-[#262421] pt-4 text-sm text-[#F5F2EC]">
             <label className="flex items-center gap-3">
               <input
                 type="checkbox"
                 checked={notifOrders}
                 onChange={(e) => setNotifOrders(e.target.checked)}
-                className="accent-[#C7B08B]"
+                className="accent-[#C7A683]"
               />
               <span>Receive order and shipping updates</span>
             </label>
@@ -360,13 +368,13 @@ export function AccountView({
                 type="checkbox"
                 checked={notifPromos}
                 onChange={(e) => setNotifPromos(e.target.checked)}
-                className="accent-[#C7B08B]"
+                className="accent-[#C7A683]"
               />
               <span>Receive seasonal collection dispatches</span>
             </label>
           </div>
           <div className="flex items-center justify-between pt-4">
-            <button type="submit" className="h-11 bg-[#F2EFE9] px-6 text-xs font-medium text-[#0E0D0C]">
+            <button type="submit" className="h-11 bg-[#F5F2EC] px-6 text-xs font-medium text-[#0C0C0B]">
               Save changes
             </button>
             <button type="button" onClick={handleDeleteAccount} className="text-xs text-[#E07A7A] underline">
@@ -380,24 +388,24 @@ export function AccountView({
         <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-6">
             {user.addresses.length === 0 ? (
-              <p className="text-sm text-[#A6A096]">No saved addresses yet.</p>
+              <p className="text-sm text-[#A49E95]">No saved addresses yet.</p>
             ) : (
               user.addresses.map((addr) => (
-                <div key={addr.id} className="flex items-start justify-between border border-[#2B2925] bg-[#161513] p-4 text-sm">
+                <div key={addr.id} className="flex items-start justify-between border border-[#262421] bg-[#141413] p-4 text-sm">
                   <div>
-                    <p className="font-medium text-[#F2EFE9]">
+                    <p className="font-medium text-[#F5F2EC]">
                       {addr.label} · {addr.recipientName}
                     </p>
-                    <p className="mt-1 text-xs text-[#A6A096]">
+                    <p className="mt-1 text-xs text-[#A49E95]">
                       {addr.line1}, {addr.city}, {addr.state} {addr.postalCode}, {addr.country}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#A6A096]">{addr.phone}</p>
+                    <p className="mt-0.5 text-xs text-[#A49E95]">{addr.phone}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleDeleteAddress(addr.id)}
                     aria-label={`Remove address ${addr.label}`}
-                    className="p-2 text-[#A6A096] hover:text-[#F2EFE9]"
+                    className="p-2 text-[#A49E95] hover:text-[#F5F2EC]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -406,8 +414,8 @@ export function AccountView({
             )}
           </div>
 
-          <form onSubmit={handleAddAddress} className="space-y-3 border border-[#2B2925] bg-[#161513] p-6 lg:col-span-6">
-            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">Add shipping address</h2>
+          <form onSubmit={handleAddAddress} className="space-y-3 border border-[#262421] bg-[#141413] p-6 lg:col-span-6">
+            <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">Add shipping address</h2>
             <div className="grid grid-cols-2 gap-3">
               <input required value={addrLabel} onChange={(e) => setAddrLabel(e.target.value)} placeholder="Label (Home / Studio)" className={compactInputClass} />
               <input required value={addrName} onChange={(e) => setAddrName(e.target.value)} placeholder="Recipient name" className={compactInputClass} />
@@ -420,7 +428,7 @@ export function AccountView({
               <input required value={addrState} onChange={(e) => setAddrState(e.target.value)} placeholder="State" className={compactInputClass} />
               <input required value={addrZip} onChange={(e) => setAddrZip(e.target.value)} placeholder="Postal code" className={compactInputClass} />
             </div>
-            <button type="submit" className="h-10 bg-[#F2EFE9] px-6 text-xs font-medium text-[#0E0D0C]">
+            <button type="submit" className="h-10 bg-[#F5F2EC] px-6 text-xs font-medium text-[#0C0C0B]">
               Save address
             </button>
           </form>

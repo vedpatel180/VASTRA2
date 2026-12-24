@@ -1,12 +1,11 @@
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { SearchOverlay } from './components/SearchOverlay';
 import { api, setAuthToken } from './lib/api';
 import { calculateOrderTotals } from './lib/commerce';
-import { initFirebaseAnalytics, signOutFirebase } from './lib/firebase';
 import type {
   CartItem,
   Coupon,
@@ -18,14 +17,28 @@ import type {
   Review,
   UserProfile,
 } from './types';
-import { AccountView } from './views/AccountView';
-import { AdminView } from './views/AdminView';
-import { CatalogView } from './views/CatalogView';
-import { CheckoutView, OrderConfirmationView } from './views/CheckoutView';
 import { HomeView } from './views/HomeView';
-import { InfoPagesView } from './views/InfoPagesView';
-import { ProductDetailView } from './views/ProductDetailView';
-import { TrackOrderView } from './views/TrackOrderView';
+
+const AccountView = lazy(() => import('./views/AccountView').then((m) => ({ default: m.AccountView })));
+const AdminView = lazy(() => import('./views/AdminView').then((m) => ({ default: m.AdminView })));
+const CatalogView = lazy(() => import('./views/CatalogView').then((m) => ({ default: m.CatalogView })));
+const CheckoutView = lazy(() => import('./views/CheckoutView').then((m) => ({ default: m.CheckoutView })));
+const OrderConfirmationView = lazy(() =>
+  import('./views/CheckoutView').then((m) => ({ default: m.OrderConfirmationView })),
+);
+const InfoPagesView = lazy(() => import('./views/InfoPagesView').then((m) => ({ default: m.InfoPagesView })));
+const ProductDetailView = lazy(() =>
+  import('./views/ProductDetailView').then((m) => ({ default: m.ProductDetailView })),
+);
+const TrackOrderView = lazy(() => import('./views/TrackOrderView').then((m) => ({ default: m.TrackOrderView })));
+
+function RouteFallback() {
+  return (
+    <div className="mx-auto flex min-h-[50vh] max-w-[1440px] items-center justify-center px-4 py-24 text-xs tracking-[0.08em] text-[#A49E95]">
+      Loading atelier view...
+    </div>
+  );
+}
 
 const CLIENT_COUPONS: Coupon[] = [
   { code: 'VASTRA10', description: '10% off orders over $250', discountType: 'percent', discountValue: 10, minOrderCents: 25000, active: true, usageCount: 0 },
@@ -94,7 +107,11 @@ export default function App() {
 
   useEffect(() => {
     void loadCatalog();
-    void initFirebaseAnalytics();
+    // Defer Firebase Analytics SDK until browser is idle so it never blocks first paint
+    const timer = window.setTimeout(() => {
+      void import('./lib/firebase').then((m) => m.initFirebaseAnalytics()).catch(() => undefined);
+    }, 1500);
+    return () => window.clearTimeout(timer);
   }, [loadCatalog]);
 
   useEffect(() => {
@@ -159,21 +176,21 @@ export default function App() {
 
   const cartCount = useMemo(() => hydratedCart.reduce((s, i) => s + i.quantity, 0), [hydratedCart]);
 
-  const navigate = (next: PageRoute, collection = 'all') => {
+  const navigate = useCallback((next: PageRoute, collection = 'all') => {
     setRoute(next);
     setCollectionFilter(collection);
     if (next !== 'shop') setSearchQuery('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const openProduct = (product: Product) => {
+  const openProduct = useCallback((product: Product) => {
     setSelectedProduct(product);
     setRecentIds((prev) => [product.id, ...prev.filter((id) => id !== product.id)].slice(0, 6));
     setRoute('product');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const addToBag = (productId: string, variantId: string) => {
+  const addToBag = useCallback((productId: string, variantId: string) => {
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === productId && i.variantId === variantId);
       if (idx >= 0) {
@@ -185,9 +202,13 @@ export default function App() {
     });
     setCartOpen(true);
     showToast('Added to your bag.');
-  };
+  }, [showToast]);
 
-  const updateQty = (productId: string, variantId: string, quantity: number) => {
+  const removeItem = useCallback((productId: string, variantId: string) => {
+    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
+  }, []);
+
+  const updateQty = useCallback((productId: string, variantId: string, quantity: number) => {
     if (quantity <= 0) {
       removeItem(productId, variantId);
       return;
@@ -195,22 +216,19 @@ export default function App() {
     setCart((prev) =>
       prev.map((i) => (i.productId === productId && i.variantId === variantId ? { ...i, quantity } : i)),
     );
-  };
+  }, [removeItem]);
 
-  const removeItem = (productId: string, variantId: string) => {
-    setCart((prev) => prev.filter((i) => !(i.productId === productId && i.variantId === variantId)));
-  };
-
-  const toggleWishlist = (productId: string) => {
+  const toggleWishlist = useCallback((productId: string) => {
     setWishlist((prev) => {
-      const next = prev.includes(productId) ? prev.filter((id) => id !== productId) : [productId, ...prev];
+      const exists = prev.includes(productId);
+      const next = exists ? prev.filter((id) => id !== productId) : [productId, ...prev];
       if (user) {
         void api.syncWishlist(next).catch(() => undefined);
       }
-      showToast(prev.includes(productId) ? 'Removed from wishlist.' : 'Saved to wishlist.');
+      showToast(exists ? 'Removed from wishlist.' : 'Saved to wishlist.');
       return next;
     });
-  };
+  }, [user, showToast]);
 
   const handleAuthenticated = async (profile: UserProfile, _token: string) => {
     setUser(profile);
@@ -229,13 +247,14 @@ export default function App() {
 
   const handleLogout = () => {
     setAuthToken(null);
-    void signOutFirebase();
+    void import('./lib/firebase').then((m) => m.signOutFirebase()).catch(() => undefined);
     setUser(null);
     setUserOrders([]);
     showToast('Signed out.');
   };
 
   const handleOrderConfirmed = (order: Order, emailDelivery?: EmailDeliveryInfo) => {
+    setToast('');
     setConfirmedOrder(order);
     setConfirmedEmailDelivery(emailDelivery ?? null);
     setCart([]);
@@ -245,13 +264,13 @@ export default function App() {
     if (user) {
       void api.getMe().then((me) => setUserOrders(me.orders)).catch(() => undefined);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const isCatalogRoute = ['shop', 'women', 'men', 'collections', 'new-arrivals', 'trending', 'sale', 'wishlist'].includes(route);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0E0D0C] text-[#F2EFE9]">
+    <div className="flex min-h-screen flex-col bg-[#0C0C0B] text-[#F5F2EC]">
       <Header
         route={route}
         cartCount={cartCount}
@@ -264,23 +283,23 @@ export default function App() {
 
       <main className="flex-1">
         {loading && products.length === 0 ? (
-          <div className="mx-auto max-w-[1440px] px-4 py-24 text-center text-sm text-[#A6A096]">
+          <div className="mx-auto max-w-[1440px] px-4 py-24 text-center text-sm text-[#A49E95]">
             Loading collection...
           </div>
         ) : loadError && products.length === 0 ? (
           <div className="mx-auto max-w-md px-4 py-24 text-center">
-            <p className="font-display text-3xl text-[#F2EFE9]">Unable to reach studio catalog</p>
-            <p className="mt-2 text-sm text-[#A6A096]">{loadError}</p>
+            <p className="font-display text-3xl text-[#F5F2EC]">Unable to reach studio catalog</p>
+            <p className="mt-2 text-sm text-[#A49E95]">{loadError}</p>
             <button
               type="button"
               onClick={() => void loadCatalog()}
-              className="mt-6 bg-[#F2EFE9] px-6 py-3 text-xs font-medium text-[#0E0D0C] transition-colors hover:bg-[#DDD7CC]"
+              className="mt-6 bg-[#F5F2EC] px-6 py-3 text-xs font-medium text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC]"
             >
               Retry
             </button>
           </div>
         ) : (
-          <>
+          <Suspense fallback={<RouteFallback />}>
             {route === 'home' && (
               <HomeView
                 products={products}
@@ -339,6 +358,11 @@ export default function App() {
               <OrderConfirmationView
                 order={confirmedOrder}
                 emailDelivery={confirmedEmailDelivery}
+                onOrderUpdated={(updated, delivery) => {
+                  setConfirmedOrder(updated);
+                  if (delivery) setConfirmedEmailDelivery(delivery);
+                  setUserOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+                }}
                 onContinue={() => navigate('shop')}
                 onTrack={() => navigate('track-order')}
               />
@@ -352,6 +376,9 @@ export default function App() {
                 orders={userOrders}
                 onAuthenticated={(u, t) => void handleAuthenticated(u, t)}
                 onUserUpdated={(u) => setUser(u)}
+                onOrderUpdated={(updated) =>
+                  setUserOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))
+                }
                 onLogout={handleLogout}
                 onOpenWishlist={() => navigate('wishlist')}
               />
@@ -370,7 +397,7 @@ export default function App() {
               'terms',
               'not-found',
             ].includes(route) && <InfoPagesView route={route} onNavigate={navigate} />}
-          </>
+          </Suspense>
         )}
       </main>
 
@@ -408,28 +435,28 @@ export default function App() {
           aria-label="Size guide"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-lg border border-[#2B2925] bg-[#161513] p-6 text-[#F2EFE9] sm:p-8">
-            <div className="flex items-center justify-between border-b border-[#2B2925] pb-4">
-              <h2 className="font-display text-2xl text-[#F2EFE9]">Studio size guide (cm)</h2>
+          <div className="w-full max-w-lg border border-[#262421] bg-[#141413] p-6 text-[#F5F2EC] sm:p-8">
+            <div className="flex items-center justify-between border-b border-[#262421] pb-4">
+              <h2 className="font-display text-2xl text-[#F5F2EC]">Studio size guide (cm)</h2>
               <button
                 type="button"
                 onClick={() => setSizeGuideOpen(false)}
                 aria-label="Close size guide"
-                className="flex h-9 w-9 items-center justify-center text-[#F2EFE9] hover:bg-[#1E1C19]"
+                className="flex h-9 w-9 items-center justify-center text-[#F5F2EC] hover:bg-[#1C1B19]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <table className="mt-5 w-full text-left text-xs tabular-nums">
               <thead>
-                <tr className="border-b border-[#2B2925] text-[#A6A096]">
+                <tr className="border-b border-[#262421] text-[#A49E95]">
                   <th className="py-2 font-medium">Size</th>
                   <th className="py-2 font-medium">Chest</th>
                   <th className="py-2 font-medium">Waist</th>
                   <th className="py-2 font-medium">Hip</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#2B2925] text-[#F2EFE9]">
+              <tbody className="divide-y divide-[#262421] text-[#F5F2EC]">
                 <tr><td className="py-2.5 font-medium">XS</td><td>80–84</td><td>62–66</td><td>88–92</td></tr>
                 <tr><td className="py-2.5 font-medium">S</td><td>85–89</td><td>67–71</td><td>93–97</td></tr>
                 <tr><td className="py-2.5 font-medium">M</td><td>90–95</td><td>72–77</td><td>98–103</td></tr>
@@ -445,7 +472,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 border border-[#2B2925] bg-[#F2EFE9] px-5 py-2.5 text-xs tracking-[0.04em] text-[#0E0D0C] shadow-lg"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 border border-[#262421] bg-[#F5F2EC] px-5 py-2.5 text-xs tracking-[0.04em] text-[#0C0C0B] shadow-lg"
         >
           {toast}
         </div>

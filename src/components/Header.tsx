@@ -1,5 +1,6 @@
-import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
-import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Search, ShoppingBag, User, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { CURRENCY_LIST, LANGUAGES, type SupportedCurrency, type SupportedLanguage } from '../lib/i18n';
 import { useLocale } from '../lib/locale-context';
 import type { PageRoute } from '../types';
@@ -24,10 +25,18 @@ export function Header({
   onOpenCart,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const { language, setLanguage, currency, setCurrency, tr } = useLocale();
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const navItems: Array<{ label: string; route: PageRoute }> = [
-    { label: tr.navShop, route: 'shop' },
+    { label: tr.navAll, route: 'shop' },
     { label: tr.navWomen, route: 'women' },
     { label: tr.navMen, route: 'men' },
     { label: tr.navCollections, route: 'collections' },
@@ -39,139 +48,195 @@ export function Header({
     onNavigate(target);
   };
 
+  const isHeroOverlay = route === 'home' && !scrolled;
+
   return (
-    <header className="sticky top-0 z-40 border-b border-[#2B2925] bg-[#0E0D0C]/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-6 sm:px-8 lg:gap-8 lg:px-12">
-        {/* Zone 1: Single-element brand wordmark */}
-        <button
-          type="button"
-          onClick={() => go('home')}
-          className="font-display shrink-0 whitespace-nowrap text-lg font-medium tracking-[0.2em] text-[#F2EFE9] transition-opacity hover:opacity-75 sm:text-2xl sm:tracking-[0.26em]"
-          aria-label="VASTRA Home"
-        >
-          VASTRA
-        </button>
-
-        {/* Zone 2: Five concise single-line navigation links */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
-          {navItems.map((item) => (
-            <button
-              key={item.route}
-              type="button"
-              data-active={route === item.route}
-              onClick={() => go(item.route)}
-              className="nav-link-underline shrink-0 whitespace-nowrap text-[13px] font-medium tracking-[0.04em] text-[#A6A096] transition-colors hover:text-[#F2EFE9] data-[active=true]:text-[#F2EFE9]"
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-
-        {/* Zone 3: Compact functional commerce controls (Bag as primary action) */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+    <>
+      <header
+        className={`sticky top-0 z-40 transition-colors duration-200 ${
+          isHeroOverlay
+            ? 'border-b border-transparent bg-[#0C0C0B]/88 backdrop-blur-sm'
+            : 'border-b border-[#262421] bg-[#0C0C0B]/96 backdrop-blur-md'
+        }`}
+      >
+        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:gap-8 sm:px-8 lg:px-14">
+          {/* Zone 1: Single-element serif wordmark in muted bronze */}
           <button
             type="button"
-            onClick={onOpenSearch}
-            className="flex h-10 w-9 shrink-0 items-center justify-center text-[#F2EFE9] transition-colors hover:bg-[#1E1C19] sm:w-10"
-            aria-label="Search catalog"
+            onClick={() => go('home')}
+            className="font-display shrink-0 whitespace-nowrap text-[20px] font-medium tracking-[0.06em] text-[#C7A683] transition-opacity hover:opacity-80 sm:text-[23px]"
+            aria-label="VASTRA Home"
           >
-            <Search className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            VASTRA
           </button>
 
-          <button
-            type="button"
-            onClick={() => go('account')}
-            className="flex h-10 w-9 shrink-0 items-center justify-center text-[#F2EFE9] transition-colors hover:bg-[#1E1C19] sm:w-10"
-            aria-label={isSignedIn ? 'Open account dashboard' : 'Sign in or create account'}
-          >
-            <User className="h-[18px] w-[18px]" strokeWidth={1.5} />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap bg-[#F2EFE9] px-3 text-xs font-medium tracking-[0.05em] text-[#0E0D0C] transition-colors hover:bg-[#DDD7CC] sm:gap-2 sm:px-4 sm:tracking-[0.06em]"
-            aria-label={`Open shopping bag (${cartCount} items)`}
-          >
-            <ShoppingBag className="h-3.5 w-3.5" strokeWidth={1.6} />
-            <span className="hidden tabular-nums sm:inline">
-              {tr.bag} ({cartCount})
-            </span>
-            <span className="tabular-nums sm:hidden">{cartCount}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex h-10 w-9 shrink-0 items-center justify-center text-[#F2EFE9] hover:bg-[#1E1C19] md:hidden"
-            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={menuOpen}
-          >
-            {menuOpen ? <X className="h-5 w-5" strokeWidth={1.5} /> : <Menu className="h-5 w-5" strokeWidth={1.5} />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile navigation drawer */}
-      {menuOpen && (
-        <nav
-          aria-label="Mobile navigation"
-          className="border-t border-[#2B2925] bg-[#161513] px-4 py-4 md:hidden"
-        >
-          <div className="flex flex-col divide-y divide-[#2B2925]">
-            {[
-              ...navItems,
-              { label: tr.heroSecondaryCta, route: 'new-arrivals' as PageRoute },
-              { label: 'Sale', route: 'sale' as PageRoute },
-              { label: `Wishlist (${wishlistCount})`, route: 'wishlist' as PageRoute },
-              { label: 'Track Order', route: 'track-order' as PageRoute },
-              { label: 'Admin Console', route: 'admin' as PageRoute },
-            ].map((item) => (
+          {/* Zone 2: Minimal centered single-line navigation links */}
+          <nav aria-label="Primary navigation" className="hidden items-center gap-10 md:flex">
+            {navItems.map((item) => (
               <button
                 key={item.route}
                 type="button"
+                data-active={route === item.route}
                 onClick={() => go(item.route)}
-                className="flex min-h-[44px] items-center justify-between py-2 text-left text-sm font-medium text-[#F2EFE9]"
+                className="nav-link-underline shrink-0 whitespace-nowrap text-[13px] font-normal tracking-[0.02em] text-[#A49E95] transition-colors hover:text-[#F5F2EC] data-[active=true]:text-[#F5F2EC]"
               >
-                <span>{item.label}</span>
+                {item.label}
               </button>
             ))}
-          </div>
+          </nav>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#2B2925] pt-4">
-            <label className="block text-[11px] text-[#A6A096]">
-              <span>{tr.language}</span>
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="mt-1 h-10 w-full border border-[#2B2925] bg-[#0E0D0C] px-2.5 text-xs text-[#F2EFE9]"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.nativeLabel}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {/* Zone 3: Minimal editorial utility icons + signature two-line drawer trigger */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-5">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="flex h-10 items-center gap-2 px-1.5 text-[13px] text-[#F5F2EC]/90 transition-colors hover:text-[#C7A683]"
+              aria-label="Search catalog"
+            >
+              <Search className="h-[16px] w-[16px]" strokeWidth={1.5} />
+              <span className="hidden whitespace-nowrap lg:inline">{tr.searchLabel}</span>
+            </button>
 
-            <label className="block text-[11px] text-[#A6A096]">
-              <span>{tr.currency}</span>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
-                className="mt-1 h-10 w-full border border-[#2B2925] bg-[#0E0D0C] px-2.5 text-xs text-[#F2EFE9]"
-              >
-                {CURRENCY_LIST.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} ({c.symbol})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <button
+              type="button"
+              onClick={() => go('account')}
+              className="flex h-10 w-9 shrink-0 items-center justify-center text-[#F5F2EC]/90 transition-colors hover:text-[#C7A683]"
+              aria-label={isSignedIn ? 'Open account dashboard' : 'Sign in or create account'}
+            >
+              <User className="h-[16px] w-[16px]" strokeWidth={1.5} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenCart}
+              className="relative flex h-10 shrink-0 items-center gap-1.5 px-1.5 text-[#F5F2EC] transition-colors hover:text-[#C7A683]"
+              aria-label={`Open shopping bag (${cartCount} items)`}
+            >
+              <ShoppingBag className="h-[17px] w-[17px]" strokeWidth={1.6} />
+              <span className="text-[11px] font-medium tabular-nums text-[#C7A683]">
+                {cartCount}
+              </span>
+            </button>
+
+            {/* Signature minimalist two-line menu toggle (desktop & mobile) */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex h-10 w-9 shrink-0 flex-col items-end justify-center gap-[6px] text-[#F5F2EC] transition-colors hover:text-[#C7A683]"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? (
+                <X className="h-[18px] w-[18px]" strokeWidth={1.4} />
+              ) : (
+                <>
+                  <span className="block h-[1px] w-[18px] bg-current" />
+                  <span className="block h-[1px] w-[14px] bg-current" />
+                </>
+              )}
+            </button>
           </div>
-        </nav>
-      )}
-    </header>
+        </div>
+      </header>
+
+      {/* Slide-over editorial atelier menu drawer (desktop & mobile) */}
+      <AnimatePresence>
+        {menuOpen && (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setMenuOpen(false)}
+              className="absolute inset-0 bg-black/65 backdrop-blur-[2px]"
+              aria-hidden="true"
+            />
+            <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Atelier menu"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              className="relative z-10 flex h-full w-full max-w-sm flex-col justify-between border-l border-[#262421] bg-[#141413] p-6 text-[#F5F2EC] sm:p-8"
+            >
+              <div>
+                <div className="flex items-center justify-between border-b border-[#262421] pb-5">
+                  <span className="font-display text-xl tracking-[0.06em] text-[#C7A683]">
+                    VASTRA
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen(false)}
+                    aria-label="Close menu"
+                    className="flex h-10 w-10 items-center justify-center text-[#F5F2EC] transition-colors hover:bg-[#1C1B19]"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </div>
+
+                <nav aria-label="Menu navigation" className="mt-6 flex flex-col divide-y divide-[#262421]">
+                  {[
+                    ...navItems,
+                    { label: tr.heroSecondaryCta, route: 'new-arrivals' as PageRoute },
+                    { label: 'Seasonal Archive', route: 'sale' as PageRoute },
+                    { label: `Wishlist (${wishlistCount})`, route: 'wishlist' as PageRoute },
+                    { label: 'Track Order', route: 'track-order' as PageRoute },
+                    { label: 'Account', route: 'account' as PageRoute },
+                    { label: 'Admin Console', route: 'admin' as PageRoute },
+                  ].map((item) => (
+                    <button
+                      key={item.route}
+                      type="button"
+                      onClick={() => go(item.route)}
+                      className="flex min-h-[46px] items-center justify-between py-2 text-left text-sm font-normal text-[#F5F2EC] transition-colors hover:text-[#C7A683]"
+                    >
+                      <span>{item.label}</span>
+                      <span aria-hidden="true" className="text-[#A49E95] rtl:rotate-180">
+                        →
+                      </span>
+                    </button>
+                  ))}
+                </nav>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 border-t border-[#262421] pt-5">
+                <label className="block text-[11px] text-[#A49E95]">
+                  <span>{tr.language}</span>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+                    className="mt-1.5 h-10 w-full border border-[#262421] bg-[#0C0C0B] px-2.5 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
+                  >
+                    {LANGUAGES.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.nativeLabel}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block text-[11px] text-[#A49E95]">
+                  <span>{tr.currency}</span>
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
+                    className="mt-1.5 h-10 w-full border border-[#262421] bg-[#0C0C0B] px-2.5 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
+                  >
+                    {CURRENCY_LIST.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} ({c.symbol})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
-

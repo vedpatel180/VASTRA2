@@ -129,7 +129,7 @@ export function ProductDetailView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-xs font-medium text-[#A6A096] hover:text-[#F2EFE9]"
+        className="inline-flex items-center gap-2 text-xs font-medium text-[#A49E95] hover:text-[#F5F2EC]"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         <span>Back to catalog</span>
@@ -150,12 +150,17 @@ export function ProductDetailView({
                 }
               }}
               aria-label={zoomed ? 'Zoom out garment image' : 'Zoom in garment image'}
-              className="relative aspect-[3/4] w-full cursor-zoom-in overflow-hidden bg-[#161513]"
+              className={`relative w-full cursor-zoom-in overflow-hidden bg-[#141413] ${
+                product.category === 'Accessories' || product.category === 'Footwear'
+                  ? 'aspect-[4/3]'
+                  : 'aspect-[3/4]'
+              }`}
             >
               <ProductImage
                 src={gallery[activeImageIdx] || gallery[0]}
                 alt={`${product.name} — view ${activeImageIdx + 1}`}
                 objectPosition={product.objectPosition}
+                fit={product.category === 'Accessories' || product.category === 'Footwear' ? 'contain' : 'cover'}
                 className={zoomed ? 'scale-150 cursor-zoom-out' : ''}
                 priority
               />
@@ -167,7 +172,7 @@ export function ProductDetailView({
                     setZoomed(false);
                   }}
                   aria-label="Reset zoom"
-                  className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center bg-[#0E0D0C]/90 text-[#F2EFE9]"
+                  className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center bg-[#0C0C0B]/90 text-[#F5F2EC]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -185,7 +190,7 @@ export function ProductDetailView({
                       setZoomed(false);
                     }}
                     className={`aspect-[3/4] overflow-hidden border transition-colors ${
-                      activeImageIdx === idx ? 'border-[#C7B08B]' : 'border-transparent opacity-70 hover:opacity-100'
+                      activeImageIdx === idx ? 'border-[#C7A683]' : 'border-transparent opacity-70 hover:opacity-100'
                     }`}
                     aria-label={`Show image angle ${idx + 1}`}
                   >
@@ -200,15 +205,15 @@ export function ProductDetailView({
         {/* Purchase module */}
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-24">
-            <p className="text-xs text-[#A6A096]">
-              {product.gender} · {product.collection} · <span className="font-mono text-[#C7B08B]">{product.sku}</span>
+            <p className="text-xs text-[#A49E95]">
+              {product.gender} · {product.collection} · <span className="font-mono text-[#C7A683]">{product.sku}</span>
             </p>
-            <h1 className="font-display mt-2 text-3xl font-normal leading-tight text-[#F2EFE9] sm:text-4xl">
+            <h1 className="font-display mt-2 text-3xl font-normal leading-tight text-[#F5F2EC] sm:text-4xl">
               {product.name}
             </h1>
 
             <div className="mt-3 flex items-baseline gap-3">
-              <span className="text-xl font-medium tabular-nums text-[#F2EFE9]">
+              <span className="text-xl font-medium tabular-nums text-[#F5F2EC]">
                 {money(product.priceCents)}
               </span>
               {product.compareAtCents && product.compareAtCents > product.priceCents && (
@@ -217,20 +222,20 @@ export function ProductDetailView({
                 </span>
               )}
               {avgRating && (
-                <span className="ml-auto flex items-center gap-1 text-xs text-[#A6A096]">
-                  <Star className="h-3.5 w-3.5 fill-[#C7B08B] text-[#C7B08B]" />
-                  <span className="tabular-nums text-[#F2EFE9]">{avgRating}</span>
+                <span className="ml-auto flex items-center gap-1 text-xs text-[#A49E95]">
+                  <Star className="h-3.5 w-3.5 fill-[#C7A683] text-[#C7A683]" />
+                  <span className="tabular-nums text-[#F5F2EC]">{avgRating}</span>
                   <span>({productReviews.length})</span>
                 </span>
               )}
             </div>
 
-            <p className="mt-5 text-[15px] leading-relaxed text-[#A6A096]">{product.description}</p>
+            <p className="mt-5 text-[15px] leading-relaxed text-[#A49E95]">{product.description}</p>
 
             {/* Color selector */}
-            <div className="mt-7 border-t border-[#2B2925] pt-6">
-              <p className="text-xs text-[#A6A096]">
-                Color: <span className="font-medium text-[#F2EFE9]">{selectedColor}</span>
+            <div className="mt-7 border-t border-[#262421] pt-6">
+              <p className="text-xs text-[#A49E95]">
+                Color: <span className="font-medium text-[#F5F2EC]">{selectedColor}</span>
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 {colors.map((c) => (
@@ -246,7 +251,7 @@ export function ProductDetailView({
                     aria-label={`Select color ${c.name}`}
                     aria-pressed={selectedColor === c.name}
                     className={`flex h-9 items-center gap-2 border px-3 text-xs transition-colors ${
-                      selectedColor === c.name ? 'border-[#C7B08B] text-[#F2EFE9]' : 'border-[#2B2925] text-[#A6A096]'
+                      selectedColor === c.name ? 'border-[#C7A683] text-[#F5F2EC]' : 'border-[#262421] text-[#A49E95]'
                     }`}
                   >
                     <span
@@ -263,13 +268,13 @@ export function ProductDetailView({
             {/* Size selector */}
             <div className="mt-6">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#A6A096]">
-                  Size: <span className="font-medium text-[#F2EFE9]">{selectedVariant?.size}</span>
+                <span className="text-[#A49E95]">
+                  Size: <span className="font-medium text-[#F5F2EC]">{selectedVariant?.size}</span>
                 </span>
                 <button
                   type="button"
                   onClick={onOpenSizeGuide}
-                  className="inline-flex items-center gap-1.5 text-[#F2EFE9] underline decoration-[#2B2925] underline-offset-4 hover:decoration-[#C7B08B]"
+                  className="inline-flex items-center gap-1.5 text-[#F5F2EC] underline decoration-[#262421] underline-offset-4 hover:decoration-[#C7A683]"
                 >
                   <Ruler className="h-3.5 w-3.5" />
                   <span>Size guide</span>
@@ -284,17 +289,17 @@ export function ProductDetailView({
                     aria-pressed={selectedVariant?.id === v.id}
                     className={`h-11 border text-xs font-medium transition-colors ${
                       selectedVariant?.id === v.id
-                        ? 'border-[#F2EFE9] bg-[#F2EFE9] text-[#0E0D0C]'
+                        ? 'border-[#F5F2EC] bg-[#F5F2EC] text-[#0C0C0B]'
                         : v.stock === 0
-                        ? 'border-[#2B2925] bg-[#161513] text-[#8C857A] line-through'
-                        : 'border-[#2B2925] bg-[#0E0D0C] text-[#F2EFE9] hover:border-[#C7B08B]'
+                        ? 'border-[#262421] bg-[#141413] text-[#8C857A] line-through'
+                        : 'border-[#262421] bg-[#0C0C0B] text-[#F5F2EC] hover:border-[#C7A683]'
                     }`}
                   >
                     {v.size}
                   </button>
                 ))}
               </div>
-              <p className="mt-2.5 text-xs text-[#A6A096]">
+              <p className="mt-2.5 text-xs text-[#A49E95]">
                 {selectedVariant && selectedVariant.stock > 0
                   ? selectedVariant.stock <= selectedVariant.lowStockThreshold
                     ? `Low stock — ${selectedVariant.stock} remaining in atelier inventory.`
@@ -309,7 +314,7 @@ export function ProductDetailView({
                 <button
                   type="button"
                   onClick={() => onAddToBag(product.id, selectedVariant.id)}
-                  className="flex h-12 flex-1 items-center justify-center bg-[#F2EFE9] text-xs font-medium tracking-[0.08em] text-[#0E0D0C] transition-colors hover:bg-[#DDD7CC]"
+                  className="flex h-12 flex-1 items-center justify-center bg-[#F5F2EC] text-xs font-medium tracking-[0.08em] text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC]"
                 >
                   Add to bag — {money(product.priceCents)}
                 </button>
@@ -318,14 +323,14 @@ export function ProductDetailView({
                   onClick={() => onToggleWishlist(product.id)}
                   aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
                   aria-pressed={isWishlisted}
-                  className="flex h-12 w-12 shrink-0 items-center justify-center border border-[#F2EFE9] text-[#F2EFE9] transition-colors hover:bg-[#1E1C19]"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center border border-[#F5F2EC] text-[#F5F2EC] transition-colors hover:bg-[#1C1B19]"
                 >
                   <Heart className="h-4 w-4" fill={isWishlisted ? 'currentColor' : 'none'} />
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleBackInStock} className="mt-7 border border-[#2B2925] bg-[#161513] p-4">
-                <p className="text-xs font-medium text-[#F2EFE9]">Notify me when size {selectedVariant?.size} returns</p>
+              <form onSubmit={handleBackInStock} className="mt-7 border border-[#262421] bg-[#141413] p-4">
+                <p className="text-xs font-medium text-[#F5F2EC]">Notify me when size {selectedVariant?.size} returns</p>
                 <div className="mt-3 flex gap-2">
                   <input
                     type="email"
@@ -333,29 +338,29 @@ export function ProductDetailView({
                     value={bisEmail}
                     onChange={(e) => setBisEmail(e.target.value)}
                     placeholder="Email address"
-                    className="h-10 flex-1 border border-[#2B2925] bg-[#0E0D0C] px-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A]"
+                    className="h-10 flex-1 border border-[#262421] bg-[#0C0C0B] px-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]"
                   />
-                  <button type="submit" className="h-10 bg-[#F2EFE9] px-4 text-xs font-medium text-[#0E0D0C]">
+                  <button type="submit" className="h-10 bg-[#F5F2EC] px-4 text-xs font-medium text-[#0C0C0B]">
                     Notify
                   </button>
                 </div>
-                {bisStatus && <p className="mt-2 text-xs text-[#C7B08B]">{bisStatus}</p>}
+                {bisStatus && <p className="mt-2 text-xs text-[#C7A683]">{bisStatus}</p>}
               </form>
             )}
 
             {/* Garment details */}
-            <dl className="mt-8 divide-y divide-[#2B2925] border-y border-[#2B2925] text-sm">
+            <dl className="mt-8 divide-y divide-[#262421] border-y border-[#262421] text-sm">
               <div className="py-4">
-                <dt className="text-xs font-semibold tracking-[0.04em] text-[#F2EFE9]">Composition</dt>
-                <dd className="mt-1 text-[#A6A096]">{product.fabric}</dd>
+                <dt className="text-xs font-semibold tracking-[0.04em] text-[#F5F2EC]">Composition</dt>
+                <dd className="mt-1 text-[#A49E95]">{product.fabric}</dd>
               </div>
               <div className="py-4">
-                <dt className="text-xs font-semibold tracking-[0.04em] text-[#F2EFE9]">Care</dt>
-                <dd className="mt-1 text-[#A6A096]">{product.care}</dd>
+                <dt className="text-xs font-semibold tracking-[0.04em] text-[#F5F2EC]">Care</dt>
+                <dd className="mt-1 text-[#A49E95]">{product.care}</dd>
               </div>
               <div className="py-4">
-                <dt className="text-xs font-semibold tracking-[0.04em] text-[#F2EFE9]">Fit &amp; Origin</dt>
-                <dd className="mt-1 text-[#A6A096]">
+                <dt className="text-xs font-semibold tracking-[0.04em] text-[#F5F2EC]">Fit &amp; Origin</dt>
+                <dd className="mt-1 text-[#A49E95]">
                   {product.fitNote} · {product.origin}.
                 </dd>
               </div>
@@ -365,18 +370,18 @@ export function ProductDetailView({
       </div>
 
       {/* Reviews */}
-      <section className="mt-20 border-t border-[#2B2925] pt-14">
+      <section className="mt-20 border-t border-[#262421] pt-14">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <h2 className="font-display text-3xl font-normal text-[#F2EFE9]">Client reviews</h2>
-            <p className="mt-2 text-sm text-[#A6A096]">
+            <h2 className="font-display text-3xl font-normal text-[#F5F2EC]">Client reviews</h2>
+            <p className="mt-2 text-sm text-[#A49E95]">
               {productReviews.length === 0
                 ? 'Be the first to share thoughts on fabric drape, fit, and finish.'
                 : `${productReviews.length} review${productReviews.length === 1 ? '' : 's'} · Average ${avgRating} / 5`}
             </p>
 
-            <form onSubmit={handleReviewSubmit} className="mt-6 space-y-4 border-t border-[#2B2925] pt-6">
-              <h3 className="text-xs font-semibold tracking-[0.04em] text-[#F2EFE9]">Write a review</h3>
+            <form onSubmit={handleReviewSubmit} className="mt-6 space-y-4 border-t border-[#262421] pt-6">
+              <h3 className="text-xs font-semibold tracking-[0.04em] text-[#F5F2EC]">Write a review</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <input
                   type="text"
@@ -384,13 +389,13 @@ export function ProductDetailView({
                   value={revName}
                   onChange={(e) => setRevName(e.target.value)}
                   placeholder="Your name"
-                  className="h-10 border border-[#2B2925] bg-[#161513] px-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A]"
+                  className="h-10 border border-[#262421] bg-[#141413] px-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]"
                 />
                 <select
                   value={revRating}
                   onChange={(e) => setRevRating(Number(e.target.value))}
                   aria-label="Rating"
-                  className="h-10 border border-[#2B2925] bg-[#161513] px-3 text-xs text-[#F2EFE9]"
+                  className="h-10 border border-[#262421] bg-[#141413] px-3 text-xs text-[#F5F2EC]"
                 >
                   <option value={5}>5 — Exceptional</option>
                   <option value={4}>4 — Very good</option>
@@ -405,7 +410,7 @@ export function ProductDetailView({
                 value={revTitle}
                 onChange={(e) => setRevTitle(e.target.value)}
                 placeholder="Headline"
-                className="h-10 w-full border border-[#2B2925] bg-[#161513] px-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A]"
+                className="h-10 w-full border border-[#262421] bg-[#141413] px-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]"
               />
               <textarea
                 required
@@ -413,34 +418,34 @@ export function ProductDetailView({
                 value={revBody}
                 onChange={(e) => setRevBody(e.target.value)}
                 placeholder="Share notes on fit, tailoring, and fabric..."
-                className="w-full border border-[#2B2925] bg-[#161513] p-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A]"
+                className="w-full border border-[#262421] bg-[#141413] p-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]"
               />
               <button
                 type="submit"
-                className="h-10 bg-[#F2EFE9] px-6 text-xs font-medium tracking-[0.06em] text-[#0E0D0C]"
+                className="h-10 bg-[#F5F2EC] px-6 text-xs font-medium tracking-[0.06em] text-[#0C0C0B]"
               >
                 Publish review
               </button>
-              {revFeedback && <p className="text-xs text-[#C7B08B]">{revFeedback}</p>}
+              {revFeedback && <p className="text-xs text-[#C7A683]">{revFeedback}</p>}
             </form>
           </div>
 
-          <div className="divide-y divide-[#2B2925] lg:col-span-7">
+          <div className="divide-y divide-[#262421] lg:col-span-7">
             {productReviews.map((review) => (
               <article key={review.id} className="py-6 first:pt-0">
-                <div className="flex items-center justify-between text-xs text-[#A6A096]">
+                <div className="flex items-center justify-between text-xs text-[#A49E95]">
                   <span>
-                    <strong className="font-medium text-[#F2EFE9]">{review.authorName}</strong>
+                    <strong className="font-medium text-[#F5F2EC]">{review.authorName}</strong>
                     {review.verifiedPurchase && <span> · Verified client</span>}
                   </span>
                   <span className="tabular-nums">{review.createdAt.slice(0, 10)}</span>
                 </div>
-                <p className="mt-2 text-sm font-medium text-[#C7B08B]">
+                <p className="mt-2 text-sm font-medium text-[#C7A683]">
                   {'★'.repeat(review.rating)}
                   {'☆'.repeat(5 - review.rating)}{' '}
-                  <span className="text-[#F2EFE9]">· {review.title}</span>
+                  <span className="text-[#F5F2EC]">· {review.title}</span>
                 </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#A6A096]">{review.body}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#A49E95]">{review.body}</p>
               </article>
             ))}
           </div>
@@ -449,8 +454,8 @@ export function ProductDetailView({
 
       {/* Related products */}
       {related.length > 0 && (
-        <section className="mt-20 border-t border-[#2B2925] pt-14">
-          <h2 className="font-display text-3xl font-normal text-[#F2EFE9]">Pair with</h2>
+        <section className="mt-20 border-t border-[#262421] pt-14">
+          <h2 className="font-display text-3xl font-normal text-[#F5F2EC]">Pair with</h2>
           <div className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
             {related.map((p) => (
               <ProductCard
@@ -468,8 +473,8 @@ export function ProductDetailView({
 
       {/* Recently viewed */}
       {recentOthers.length > 0 && (
-        <section className="mt-16 border-t border-[#2B2925] pt-12">
-          <h2 className="font-display text-2xl font-normal text-[#F2EFE9]">Recently viewed</h2>
+        <section className="mt-16 border-t border-[#262421] pt-12">
+          <h2 className="font-display text-2xl font-normal text-[#F5F2EC]">Recently viewed</h2>
           <div className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3">
             {recentOthers.map((p) => (
               <button
@@ -478,12 +483,12 @@ export function ProductDetailView({
                 onClick={() => onOpenProduct(p)}
                 className="flex items-center gap-4 text-left hover:opacity-75"
               >
-                <div className="h-20 w-16 shrink-0 overflow-hidden bg-[#161513]">
+                <div className="h-20 w-16 shrink-0 overflow-hidden bg-[#141413]">
                   <ProductImage src={p.images[0] || ''} alt={p.name} objectPosition={p.objectPosition} />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-[#F2EFE9]">{p.name}</p>
-                  <p className="mt-0.5 text-xs tabular-nums text-[#C7B08B]">{money(p.priceCents)}</p>
+                  <p className="truncate text-xs font-medium text-[#F5F2EC]">{p.name}</p>
+                  <p className="mt-0.5 text-xs tabular-nums text-[#C7A683]">{money(p.priceCents)}</p>
                 </div>
               </button>
             ))}

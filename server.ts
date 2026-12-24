@@ -2,6 +2,7 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { z } from 'zod';
@@ -20,7 +21,7 @@ import {
   saveStore,
   toPublicProfile,
 } from './server/store.ts';
-import { isSmtpConfigured, sendOrderConfirmationEmail } from './server/email.ts';
+import { isSmtpConfigured, sendOrderActionEmail, sendOrderConfirmationEmail } from './server/email.ts';
 import { firebaseAdminAuth } from './server/firebase-admin.ts';
 import { getSupabaseStatus, isSupabaseConfigured } from './server/supabase.ts';
 import {
@@ -42,6 +43,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.set('etag', 'weak');
+app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: '1mb' }));
 
 // Security headers (iframe-safe for AI Studio preview: no X-Frame-Options: DENY)
@@ -64,6 +67,10 @@ function rateLimit(maxRequests: number, windowMs: number) {
       if (rateBuckets.size > 5000) {
         for (const [k, v] of rateBuckets.entries()) {
           if (v.resetAt <= now) rateBuckets.delete(k);
+        }
+        if (rateBuckets.size > 5000) {
+          const oldest = rateBuckets.keys().next().value;
+          if (oldest) rateBuckets.delete(oldest);
         }
       }
       next();
@@ -154,6 +161,7 @@ app.get('/api/products', (_req, res) => {
   const store = loadStore();
   const products = store.products.filter((p) => p.active);
   const reviews = store.reviews.filter((r) => r.status === 'approved');
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
   res.json({ products, reviews });
 });
 
@@ -167,6 +175,7 @@ app.get('/api/products/:slug', (req, res) => {
   }
   const reviews = store.reviews.filter((r) => r.productId === product.id && r.status === 'approved');
   const related = getRelatedProducts(product, store.products, 3);
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
   res.json({ product, reviews, related });
 });
 
@@ -386,7 +395,7 @@ app.post('/api/orders/track', rateLimit(30, 60_000), (req, res) => {
   res.json({ order });
 });
 
-app.post('/api/orders/request', rateLimit(15, 60_000), (req, res) => {
+app.post('/api/orders/request', rateLimit(15, 60_000), async (req, res) => {
   const parsed = z
     .object({
       orderNumber: z.string().trim().min(4).max(40),
@@ -409,7 +418,15 @@ app.post('/api/orders/request', rateLimit(15, 60_000), (req, res) => {
     res.status(404).json({ error: 'Order not found.' });
     return;
   }
-  if (parsed.data.requestType === 'cancellation' && ['shipped', 'delivered', 'cancelled'].includes(order.orderStatus)) {
+  if (['cancelled', 'returned'].includes(order.orderStatus)) {
+    res.status(400).json({ error: `This order is already ${order.orderStatus}.` });
+    return;
+  }
+  if (['cancellation_requested', 'return_requested'].includes(order.orderStatus)) {
+    res.status(400).json({ error: 'A cancellation or return request is already active for this order.' });
+    return;
+  }
+  if (parsed.data.requestType === 'cancellation' && ['shipped', 'delivered'].includes(order.orderStatus)) {
     res.status(400).json({ error: 'Shipped or delivered orders require a return request instead.' });
     return;
   }
@@ -435,7 +452,15 @@ app.post('/api/orders/request', rateLimit(15, 60_000), (req, res) => {
     parsed.data.reason,
   );
   saveStore(store);
-  res.json({ order });
+
+  const dispatch = await sendOrderActionEmail(
+    order,
+    parsed.data.requestType,
+    parsed.data.reason,
+    order.customerEmail,
+  );
+  const { previewHtml: _omit, ...emailDelivery } = dispatch;
+  res.json({ order, emailDelivery });
 });
 
 app.post('/api/products/:productId/reviews', rateLimit(10, 60_000), (req: AuthedRequest, res) => {
@@ -1166,6 +1191,7 @@ app.use('/api', (_req, res) => {
 
 // SEO endpoints
 app.get('/robots.txt', (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   res.type('text/plain').send(
     ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /account', 'Disallow: /checkout'].join('\n'),
   );
@@ -1188,6 +1214,7 @@ app.get('/sitemap.xml', (_req, res) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${base}${u}</loc></url>`).join('\n')}
 </urlset>`;
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   res.type('application/xml').send(xml);
 });
 
@@ -1201,10 +1228,25 @@ async function start() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        maxAge: '1h',
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (
+            filePath.includes(`${path.sep}assets${path.sep}`) ||
+            filePath.includes(`${path.sep}src${path.sep}assets${path.sep}images${path.sep}`)
+          ) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexFile);
       } else {
         res.status(404).send('Build output not found.');
