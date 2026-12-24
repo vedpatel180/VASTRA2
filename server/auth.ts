@@ -57,7 +57,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   if (!constantTimeEqual(sig, expected)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as SessionPayload;
-    if (!parsed.sub || !parsed.email || !parsed.role || typeof parsed.exp !== 'number') {
+    if (!parsed.sub || typeof parsed.email !== 'string' || !parsed.role || typeof parsed.exp !== 'number') {
       return null;
     }
     if (parsed.exp < Math.floor(Date.now() / 1000)) {

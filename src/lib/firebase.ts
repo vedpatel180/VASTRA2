@@ -3,8 +3,11 @@ import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import {
   getAuth,
   GoogleAuthProvider,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
   signInWithPopup,
   signOut,
+  type ConfirmationResult,
 } from 'firebase/auth';
 
 const firebaseConfig = {
@@ -22,6 +25,7 @@ export const firebaseAuth = getAuth(firebaseApp);
 export const googleProvider = new GoogleAuthProvider();
 
 let analyticsInstance: Analytics | null = null;
+let recaptchaVerifier: RecaptchaVerifier | null = null;
 
 export async function initFirebaseAnalytics(): Promise<Analytics | null> {
   if (typeof window === 'undefined') return null;
@@ -42,7 +46,53 @@ export async function signInWithGoogleForIdToken(): Promise<string> {
   return credential.user.getIdToken();
 }
 
+let recaptchaWrapperEl: HTMLDivElement | null = null;
+
+export function clearPhoneRecaptcha(): void {
+  if (recaptchaVerifier) {
+    try {
+      recaptchaVerifier.clear();
+    } catch {
+      // ignore if container was already unmounted
+    }
+    recaptchaVerifier = null;
+  }
+  if (recaptchaWrapperEl) {
+    recaptchaWrapperEl.remove();
+    recaptchaWrapperEl = null;
+  }
+}
+
+export async function sendPhoneOtp(e164Phone: string, containerId: string): Promise<ConfirmationResult> {
+  clearPhoneRecaptcha();
+  const host = document.getElementById(containerId);
+  if (!host) {
+    throw new Error('Verification container is not ready. Please try again.');
+  }
+  // Remove any leftover nodes from prior attempts and mount RecaptchaVerifier on a brand-new element
+  host.innerHTML = '';
+  const mountEl = document.createElement('div');
+  host.appendChild(mountEl);
+  recaptchaWrapperEl = mountEl;
+
+  recaptchaVerifier = new RecaptchaVerifier(firebaseAuth, mountEl, {
+    size: 'invisible',
+  });
+  try {
+    return await signInWithPhoneNumber(firebaseAuth, e164Phone, recaptchaVerifier);
+  } catch (err) {
+    clearPhoneRecaptcha();
+    throw err;
+  }
+}
+
+export async function confirmPhoneOtp(confirmation: ConfirmationResult, otp: string): Promise<string> {
+  const credential = await confirmation.confirm(otp);
+  return credential.user.getIdToken();
+}
+
 export async function signOutFirebase(): Promise<void> {
+  clearPhoneRecaptcha();
   try {
     await signOut(firebaseAuth);
   } catch {

@@ -1,5 +1,6 @@
 import { LogOut, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { MobileOtpSignIn } from '../components/MobileOtpSignIn';
 import { OrderActionPanel } from '../components/OrderActionPanel';
 import { api, setAuthToken } from '../lib/api';
 import { signInWithGoogleForIdToken } from '../lib/firebase';
@@ -26,7 +27,7 @@ export function AccountView({
   onOpenWishlist,
 }: AccountViewProps) {
   const { money } = useLocale();
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'phone' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -109,10 +110,14 @@ export function AccountView({
       <div className="mx-auto max-w-md px-4 py-16 sm:py-24">
         <p className="text-xs text-[#C7A683]">VASTRA Client Account</p>
         <h1 className="font-display mt-1 text-4xl font-normal text-[#F5F2EC]">
-          {authMode === 'login' ? 'Sign in' : 'Create account'}
+          {authMode === 'register'
+            ? 'Create account'
+            : authMode === 'phone'
+              ? 'Mobile sign in'
+              : 'Sign in'}
         </h1>
         <p className="mt-2 text-sm text-[#A49E95]">
-          Access order history, saved addresses, and synced wishlist. Passwords are secured with salted scrypt hashing.
+          Sign in with email, mobile OTP, or Google to access order history, saved addresses, and your synced wishlist.
         </p>
 
         <div className="mt-6 flex border-b border-[#262421]">
@@ -122,11 +127,23 @@ export function AccountView({
               setAuthMode('login');
               setAuthError('');
             }}
-            className={`pb-3 pr-6 text-xs font-medium tracking-[0.06em] ${
+            className={`pb-3 pr-5 text-xs font-medium tracking-[0.06em] ${
               authMode === 'login' ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
             }`}
           >
-            Sign in
+            Email
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode('phone');
+              setAuthError('');
+            }}
+            className={`px-5 pb-3 text-xs font-medium tracking-[0.06em] ${
+              authMode === 'phone' ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
+            }`}
+          >
+            Mobile OTP
           </button>
           <button
             type="button"
@@ -134,7 +151,7 @@ export function AccountView({
               setAuthMode('register');
               setAuthError('');
             }}
-            className={`pb-3 px-6 text-xs font-medium tracking-[0.06em] ${
+            className={`px-5 pb-3 text-xs font-medium tracking-[0.06em] ${
               authMode === 'register' ? 'border-b border-[#C7A683] text-[#F5F2EC]' : 'text-[#A49E95]'
             }`}
           >
@@ -142,48 +159,58 @@ export function AccountView({
           </button>
         </div>
 
-        <form onSubmit={handleAuth} className="mt-6 space-y-4">
-          {authMode === 'register' && (
-            <>
-              <div>
-                <label htmlFor="acc-name" className="block text-xs text-[#A49E95]">Full name</label>
-                <input id="acc-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} />
-              </div>
-              <div>
-                <label htmlFor="acc-phone" className="block text-xs text-[#A49E95]">Phone (optional)</label>
-                <input id="acc-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
-              </div>
-            </>
-          )}
-          <div>
-            <label htmlFor="acc-email" className="block text-xs text-[#A49E95]">Email address</label>
-            <input id="acc-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-          </div>
-          <div>
-            <label htmlFor="acc-password" className="block text-xs text-[#A49E95]">
-              Password {authMode === 'register' && '(minimum 8 characters)'}
-            </label>
-            <input
-              id="acc-password"
-              type="password"
-              required
-              minLength={authMode === 'register' ? 8 : 1}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-            />
-          </div>
+        {authMode === 'phone' ? (
+          <MobileOtpSignIn
+            onAuthenticated={(signedInUser, token) => {
+              onAuthenticated(signedInUser, token);
+              setProfName(signedInUser.fullName);
+              setProfPhone(signedInUser.phone);
+            }}
+          />
+        ) : (
+          <form onSubmit={handleAuth} className="mt-6 space-y-4">
+            {authMode === 'register' && (
+              <>
+                <div>
+                  <label htmlFor="acc-name" className="block text-xs text-[#A49E95]">Full name</label>
+                  <input id="acc-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputClass} />
+                </div>
+                <div>
+                  <label htmlFor="acc-phone" className="block text-xs text-[#A49E95]">Phone (optional)</label>
+                  <input id="acc-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
+                </div>
+              </>
+            )}
+            <div>
+              <label htmlFor="acc-email" className="block text-xs text-[#A49E95]">Email address</label>
+              <input id="acc-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label htmlFor="acc-password" className="block text-xs text-[#A49E95]">
+                Password {authMode === 'register' && '(minimum 8 characters)'}
+              </label>
+              <input
+                id="acc-password"
+                type="password"
+                required
+                minLength={authMode === 'register' ? 8 : 1}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClass}
+              />
+            </div>
 
-          {authError && <p role="alert" className="text-xs text-[#E07A7A]">{authError}</p>}
+            {authError && <p role="alert" className="text-xs text-[#E07A7A]">{authError}</p>}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="h-12 w-full bg-[#F5F2EC] text-xs font-medium tracking-[0.08em] text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC] disabled:opacity-50"
-          >
-            {submitting ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="h-12 w-full bg-[#F5F2EC] text-xs font-medium tracking-[0.08em] text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC] disabled:opacity-50"
+            >
+              {submitting ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}
+            </button>
+          </form>
+        )}
 
         <div className="my-6 flex items-center gap-3 text-xs text-[#A49E95]">
           <span className="h-px flex-1 bg-[#262421]" />
@@ -269,7 +296,7 @@ export function AccountView({
     <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-8 lg:py-16">
       <div className="flex flex-col justify-between gap-4 border-b border-[#262421] pb-6 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs text-[#A49E95]">Signed in as {user.email}</p>
+          <p className="text-xs text-[#A49E95]">Signed in as {user.email || user.phone}</p>
           <h1 className="font-display mt-1 text-4xl font-normal text-[#F5F2EC]">{user.fullName}</h1>
         </div>
         <div className="flex items-center gap-4">

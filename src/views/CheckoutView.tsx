@@ -138,7 +138,7 @@ export function CheckoutView({
           <section>
             <h2 className="text-xs font-semibold tracking-[0.06em] text-[#F5F2EC]">1. Contact information</h2>
             <p className="mt-1 text-xs text-[#A49E95]">
-              Order confirmation will be sent to this email{user && user.email !== email ? ` and your account email (${user.email})` : ''}.
+              Order confirmation will be sent to this email{user && user.email && user.email !== email ? ` and your account email (${user.email})` : ''}.
             </p>
             <div className="mt-4">
               <label htmlFor="chk-email" className="block text-xs text-[#A49E95]">Email address</label>

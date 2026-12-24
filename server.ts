@@ -488,7 +488,8 @@ app.post('/api/products/:productId/reviews', rateLimit(10, 60_000), (req: Authed
     session &&
       store.orders.some(
         (o) =>
-          o.customerEmail.toLowerCase() === session.email.toLowerCase() &&
+          (o.userId === session.sub ||
+            (session.email && o.customerEmail.toLowerCase() === session.email.toLowerCase())) &&
           o.items.some((i) => i.productId === product.id),
       ),
   );
@@ -656,22 +657,38 @@ app.post('/api/auth/firebase-session', rateLimit(20, 60_000), async (req, res) =
   }
   try {
     const decoded = await firebaseAdminAuth.verifyIdToken(parsed.data.idToken);
-    const email = decoded.email?.toLowerCase();
-    if (!email) {
-      res.status(400).json({ error: 'Google account did not return an email address.' });
+    const email = decoded.email?.toLowerCase() || '';
+    const phoneNumber = decoded.phone_number?.trim() || '';
+    if (!email && !phoneNumber) {
+      res.status(400).json({ error: 'Firebase account did not return an email or phone number.' });
       return;
     }
+
     const store = loadStore();
-    let user = store.users.find((u) => u.email === email);
+    const normalizedPhoneDigits = phoneNumber.replace(/\D/g, '');
+    let user = email
+      ? store.users.find((u) => u.email === email)
+      : store.users.find(
+          (u) =>
+            u.phone &&
+            (u.phone === phoneNumber ||
+              (normalizedPhoneDigits.length >= 10 &&
+                u.phone.replace(/\D/g, '') === normalizedPhoneDigits)),
+        );
+
     if (!user) {
+      const displayName =
+        decoded.name ||
+        (email ? email.split('@')[0] : `Client ${normalizedPhoneDigits.slice(-4)}`) ||
+        'Client';
       user = {
         id: `usr-${crypto.randomUUID()}`,
         email,
         passwordHash: '',
-        fullName: decoded.name || email.split('@')[0] || 'Client',
-        phone: '',
+        fullName: displayName,
+        phone: phoneNumber,
         role: 'customer',
-        emailVerified: Boolean(decoded.email_verified),
+        emailVerified: Boolean(email && decoded.email_verified),
         notificationOrders: true,
         notificationPromos: false,
         addresses: [],
@@ -681,15 +698,19 @@ app.post('/api/auth/firebase-session', rateLimit(20, 60_000), async (req, res) =
       };
       store.users.unshift(user);
       saveStore(store);
-    } else if (decoded.email_verified && !user.emailVerified) {
+    } else if (email && decoded.email_verified && !user.emailVerified) {
       user.emailVerified = true;
       saveStore(store);
+    } else if (!email && phoneNumber && user.phone !== phoneNumber) {
+      user.phone = phoneNumber;
+      saveStore(store);
     }
+
     const token = signSessionToken({ sub: user.id, email: user.email, role: 'customer' });
     res.json({ token, user: toPublicProfile(user) });
   } catch (err) {
     console.error('Firebase token verification failed:', err);
-    res.status(401).json({ error: 'Invalid or expired Google sign-in token.' });
+    res.status(401).json({ error: 'Invalid or expired sign-in token.' });
   }
 });
 
@@ -701,7 +722,9 @@ app.get('/api/account/me', requireUser, (req: AuthedRequest, res) => {
     return;
   }
   const orders = store.orders.filter(
-    (o) => o.userId === user.id || o.customerEmail.toLowerCase() === user.email.toLowerCase(),
+    (o) =>
+      o.userId === user.id ||
+      (user.email && o.customerEmail.toLowerCase() === user.email.toLowerCase()),
   );
   res.json({ user: toPublicProfile(user), orders });
 });
