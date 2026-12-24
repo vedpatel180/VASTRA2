@@ -20,7 +20,16 @@ import {
   saveStore,
   toPublicProfile,
 } from './server/store.ts';
-import { isSupabaseConfigured } from './server/supabase.ts';
+import { firebaseAdminAuth } from './server/firebase-admin.ts';
+import { getSupabaseStatus, isSupabaseConfigured } from './server/supabase.ts';
+import {
+  syncBackInStockToSupabase,
+  syncCatalogToSupabase,
+  syncNewsletterToSupabase,
+  syncOrderToSupabase,
+  syncReviewToSupabase,
+  syncSupportToSupabase,
+} from './server/supabase-sync.ts';
 import {
   calculateOrderTotals,
   getLowStockVariants,
@@ -135,6 +144,7 @@ app.get('/api/health', (_req, res) => {
     brand: 'VASTRA',
     persistenceMode: isSupabaseConfigured() ? 'supabase' : 'local_store',
     paymentMode: process.env.PAYMENT_MODE === 'live' ? 'live' : 'sandbox',
+    supabase: getSupabaseStatus(),
   });
 });
 
@@ -318,6 +328,7 @@ app.post('/api/orders', rateLimit(20, 60_000), (req: AuthedRequest, res) => {
     `${order.items.length} item(s) · $${(order.totalCents / 100).toFixed(2)} (${order.paymentMethod})`,
   );
   saveStore(store);
+  void syncOrderToSupabase(order);
 
   res.status(201).json({ order });
 });
@@ -441,6 +452,7 @@ app.post('/api/products/:productId/reviews', rateLimit(10, 60_000), (req: Authed
   };
   store.reviews.unshift(review);
   saveStore(store);
+  void syncReviewToSupabase(review);
   res.status(201).json({ review });
 });
 
@@ -469,6 +481,7 @@ app.post('/api/alerts/back-in-stock', rateLimit(20, 60_000), (req, res) => {
       createdAt: new Date().toISOString(),
     });
     saveStore(store);
+    void syncBackInStockToSupabase(parsed.data.productId, parsed.data.variantId, parsed.data.email.toLowerCase());
   }
   res.json({ ok: true });
 });
@@ -484,6 +497,7 @@ app.post('/api/newsletter', rateLimit(15, 60_000), (req, res) => {
   if (!store.newsletter.some((n) => n.email === email)) {
     store.newsletter.push({ email, consentAt: new Date().toISOString() });
     saveStore(store);
+    void syncNewsletterToSupabase(email);
   }
   res.json({ ok: true });
 });
@@ -503,13 +517,15 @@ app.post('/api/support', rateLimit(10, 60_000), (req, res) => {
   }
   const store = loadStore();
   const id = `sup-${crypto.randomUUID().slice(0, 8)}`;
-  store.supportRequests.unshift({
+  const ticket = {
     id,
     ...parsed.data,
-    status: 'open',
+    status: 'open' as const,
     createdAt: new Date().toISOString(),
-  });
+  };
+  store.supportRequests.unshift(ticket);
   saveStore(store);
+  void syncSupportToSupabase(ticket);
   res.status(201).json({ ok: true, id });
 });
 
@@ -576,6 +592,51 @@ app.post('/api/auth/login', rateLimit(15, 60_000), (req, res) => {
   }
   const token = signSessionToken({ sub: user.id, email: user.email, role: 'customer' });
   res.json({ token, user: toPublicProfile(user) });
+});
+
+app.post('/api/auth/firebase-session', rateLimit(20, 60_000), async (req, res) => {
+  const parsed = z.object({ idToken: z.string().min(20).max(8000) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Missing Firebase ID token.' });
+    return;
+  }
+  try {
+    const decoded = await firebaseAdminAuth.verifyIdToken(parsed.data.idToken);
+    const email = decoded.email?.toLowerCase();
+    if (!email) {
+      res.status(400).json({ error: 'Google account did not return an email address.' });
+      return;
+    }
+    const store = loadStore();
+    let user = store.users.find((u) => u.email === email);
+    if (!user) {
+      user = {
+        id: `usr-${crypto.randomUUID()}`,
+        email,
+        passwordHash: '',
+        fullName: decoded.name || email.split('@')[0] || 'Client',
+        phone: '',
+        role: 'customer',
+        emailVerified: Boolean(decoded.email_verified),
+        notificationOrders: true,
+        notificationPromos: false,
+        addresses: [],
+        wishlist: [],
+        cart: [],
+        createdAt: new Date().toISOString(),
+      };
+      store.users.unshift(user);
+      saveStore(store);
+    } else if (decoded.email_verified && !user.emailVerified) {
+      user.emailVerified = true;
+      saveStore(store);
+    }
+    const token = signSessionToken({ sub: user.id, email: user.email, role: 'customer' });
+    res.json({ token, user: toPublicProfile(user) });
+  } catch (err) {
+    console.error('Firebase token verification failed:', err);
+    res.status(401).json({ error: 'Invalid or expired Google sign-in token.' });
+  }
 });
 
 app.get('/api/account/me', requireUser, (req: AuthedRequest, res) => {
@@ -1048,6 +1109,25 @@ app.patch('/api/admin/returns/:id', requireAdmin, (req, res) => {
   addAuditLog(store, 'admin@vastra', 'Return Updated', 'return', request.orderNumber, `Status: ${request.status}`);
   saveStore(store);
   res.json({ request });
+});
+
+app.post('/api/admin/supabase/sync', requireAdmin, async (_req, res) => {
+  const store = loadStore();
+  const result = await syncCatalogToSupabase(store.products, store.coupons, store.reviews);
+  if (!result.synced) {
+    res.status(400).json(result);
+    return;
+  }
+  addAuditLog(
+    store,
+    'admin@vastra',
+    'Supabase Sync',
+    'database',
+    'omefrdthxrywojqpuiom',
+    `Synced ${result.products} products, ${result.coupons} coupons, ${result.reviews} reviews.`,
+  );
+  saveStore(store);
+  res.json(result);
 });
 
 // Unknown API routes return clean JSON 404

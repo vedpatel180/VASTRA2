@@ -2,6 +2,7 @@ import { LogOut, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, setAuthToken } from '../lib/api';
 import { formatMoney } from '../lib/commerce';
+import { signInWithGoogleForIdToken } from '../lib/firebase';
 import type { Order, UserProfile } from '../types';
 
 interface AccountViewProps {
@@ -66,6 +67,30 @@ export function AccountView({
         }
       } catch (err) {
         setAuthError(err instanceof Error ? err.message : 'Authentication failed.');
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
+    const handleGoogleSignIn = async () => {
+      setAuthError('');
+      setSubmitting(true);
+      try {
+        const idToken = await signInWithGoogleForIdToken();
+        const res = await api.loginWithFirebaseIdToken(idToken);
+        setAuthToken(res.token);
+        onAuthenticated(res.user, res.token);
+        setProfName(res.user.fullName);
+        setProfPhone(res.user.phone);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+        if (msg.includes('unauthorized-domain')) {
+          setAuthError('Add this domain in Firebase Console → Authentication → Settings → Authorized domains.');
+        } else if (msg.includes('operation-not-allowed')) {
+          setAuthError('Enable Google Sign-In in Firebase Console → Authentication → Sign-in method.');
+        } else {
+          setAuthError(msg);
+        }
       } finally {
         setSubmitting(false);
       }
@@ -168,6 +193,21 @@ export function AccountView({
             {submitting ? 'Please wait...' : authMode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
+
+        <div className="my-6 flex items-center gap-3 text-xs text-[#5C5954]">
+          <span className="h-px flex-1 bg-[#DEDAD1]" />
+          <span>or</span>
+          <span className="h-px flex-1 bg-[#DEDAD1]" />
+        </div>
+
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => void handleGoogleSignIn()}
+          className="flex h-12 w-full items-center justify-center gap-2 border border-[#191817] bg-[#F8F7F4] text-xs font-medium tracking-[0.06em] text-[#191817] transition-colors hover:bg-[#F0EEE9] disabled:opacity-50"
+        >
+          <span>Continue with Google</span>
+        </button>
       </div>
     );
   }

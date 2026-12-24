@@ -124,6 +124,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  loginWithFirebaseIdToken: (idToken: string) =>
+    request<{ token: string; user: UserProfile }>('/api/auth/firebase-session', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    }),
   getMe: () => request<{ user: UserProfile; orders: Order[] }>('/api/account/me'),
   updateProfile: (payload: {
     fullName: string;

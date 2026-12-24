@@ -6,6 +6,7 @@ import { Header } from './components/Header';
 import { SearchOverlay } from './components/SearchOverlay';
 import { api, setAuthToken } from './lib/api';
 import { calculateOrderTotals } from './lib/commerce';
+import { initFirebaseAnalytics, signOutFirebase } from './lib/firebase';
 import type {
   CartItem,
   Coupon,
@@ -91,6 +92,7 @@ export default function App() {
 
   useEffect(() => {
     void loadCatalog();
+    void initFirebaseAnalytics();
   }, [loadCatalog]);
 
   useEffect(() => {
@@ -225,6 +227,7 @@ export default function App() {
 
   const handleLogout = () => {
     setAuthToken(null);
+    void signOutFirebase();
     setUser(null);
     setUserOrders([]);
     showToast('Signed out.');
