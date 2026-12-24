@@ -1,0 +1,249 @@
+import type { CartItem, Order, Product, Review, UserProfile } from '../types';
+
+// Auth bearer token is kept strictly in JS memory (never written to localStorage/sessionStorage)
+let authToken: string | null = null;
+let adminToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
+export function setAdminToken(token: string | null) {
+  adminToken = token;
+}
+
+export function getAdminToken(): string | null {
+  return adminToken;
+}
+
+async function request<T>(
+  url: string,
+  options: RequestInit = {},
+  tokenOverride?: string | null,
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  const bearer = tokenOverride !== undefined ? tokenOverride : authToken;
+  if (bearer) {
+    headers.set('Authorization', `Bearer ${bearer}`);
+  }
+  if (typeof options.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const response = await fetch(url, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error((data as { error?: string }).error || 'Request failed. Please try again.');
+  }
+  return data as T;
+}
+
+export const api = {
+  getProducts: () => request<{ products: Product[]; reviews: Review[] }>('/api/products'),
+  getProduct: (slug: string) =>
+    request<{ product: Product; reviews: Review[]; related: Product[] }>(`/api/products/${encodeURIComponent(slug)}`),
+  validateCoupon: (code: string, items: CartItem[]) =>
+    request<{
+      valid: boolean;
+      discountCents: number;
+      subtotalCents: number;
+      shippingCents: number;
+      taxCents: number;
+      totalCents: number;
+      coupon?: { code: string; description: string };
+      error?: string;
+    }>('/api/coupons/validate', {
+      method: 'POST',
+      body: JSON.stringify({ code, items }),
+    }),
+  createOrder: (payload: {
+    idempotencyKey: string;
+    customerEmail: string;
+    shippingAddress: {
+      label: string;
+      recipientName: string;
+      phone: string;
+      line1: string;
+      line2?: string;
+      city: string;
+      state: string;
+      postalCode: string;
+      country: string;
+    };
+    items: CartItem[];
+    couponCode?: string;
+    paymentMethod: 'card_sandbox' | 'upi_sandbox' | 'cod';
+    notes?: string;
+  }) =>
+    request<{ order: Order }>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  trackOrder: (orderNumber: string, email: string) =>
+    request<{ order: Order }>('/api/orders/track', {
+      method: 'POST',
+      body: JSON.stringify({ orderNumber, email }),
+    }),
+  requestOrderAction: (orderNumber: string, email: string, requestType: 'cancellation' | 'return', reason: string) =>
+    request<{ order: Order }>('/api/orders/request', {
+      method: 'POST',
+      body: JSON.stringify({ orderNumber, email, requestType, reason }),
+    }),
+  submitReview: (productId: string, payload: { authorName: string; rating: number; title: string; body: string }) =>
+    request<{ review: Review }>(`/api/products/${encodeURIComponent(productId)}/reviews`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  subscribeBackInStock: (productId: string, variantId: string, email: string) =>
+    request<{ ok: boolean }>('/api/alerts/back-in-stock', {
+      method: 'POST',
+      body: JSON.stringify({ productId, variantId, email }),
+    }),
+  subscribeNewsletter: (email: string) =>
+    request<{ ok: boolean }>('/api/newsletter', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  submitSupport: (payload: { name: string; email: string; subject: string; message: string }) =>
+    request<{ ok: boolean; id: string }>('/api/support', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Customer Auth
+  register: (payload: { email: string; password: string; fullName: string; phone?: string }) =>
+    request<{ token: string; user: UserProfile }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    request<{ token: string; user: UserProfile }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMe: () => request<{ user: UserProfile; orders: Order[] }>('/api/account/me'),
+  updateProfile: (payload: {
+    fullName: string;
+    phone: string;
+    notificationOrders: boolean;
+    notificationPromos: boolean;
+  }) =>
+    request<{ user: UserProfile }>('/api/account/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  saveAddress: (payload: {
+    label: string;
+    recipientName: string;
+    phone: string;
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    postalCode: string;
+    country: string;
+    isDefault?: boolean;
+  }) =>
+    request<{ user: UserProfile }>('/api/account/addresses', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteAddress: (addressId: string) =>
+    request<{ user: UserProfile }>(`/api/account/addresses/${encodeURIComponent(addressId)}`, {
+      method: 'DELETE',
+    }),
+  syncWishlist: (wishlist: string[]) =>
+    request<{ user: UserProfile }>('/api/account/wishlist', {
+      method: 'PUT',
+      body: JSON.stringify({ wishlist }),
+    }),
+  deleteAccount: () =>
+    request<{ ok: boolean }>('/api/account', {
+      method: 'DELETE',
+    }),
+
+  // Admin
+  getAdminStatus: () =>
+    request<{ configured: boolean; mode: 'env_passcode' | 'claimed' | 'claim_required' }>('/api/admin/status', {}, null),
+  claimAdmin: (password: string) =>
+    request<{ token: string }>('/api/admin/claim', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }, null),
+  adminLogin: (password: string) =>
+    request<{ token: string }>('/api/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }, null),
+  getAdminOverview: () =>
+    request<{
+      stats: {
+        revenueCents: number;
+        orderCount: number;
+        customerCount: number;
+        productCount: number;
+        lowStockCount: number;
+        pendingReturns: number;
+        openTickets: number;
+      };
+      revenueByDay: Array<{ date: string; revenue: number; orders: number }>;
+      products: Product[];
+      orders: Order[];
+      coupons: import('../types').Coupon[];
+      reviews: Review[];
+      returns: import('../types').ReturnRequest[];
+      supportRequests: import('../types').SupportRequest[];
+      customers: UserProfile[];
+      auditLogs: import('../types').AuditLog[];
+      lowStockAlerts: Array<{
+        productId: string;
+        productName: string;
+        sku: string;
+        variantId: string;
+        label: string;
+        stock: number;
+      }>;
+    }>('/api/admin/overview', {}, adminToken),
+  adminCreateProduct: (payload: Record<string, unknown>) =>
+    request<{ product: Product }>('/api/admin/products', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminUpdateStock: (productId: string, variantId: string, stock: number) =>
+    request<{ product: Product }>(`/api/admin/products/${encodeURIComponent(productId)}/stock`, {
+      method: 'PATCH',
+      body: JSON.stringify({ variantId, stock }),
+    }, adminToken),
+  adminDeleteProduct: (productId: string) =>
+    request<{ ok: boolean }>(`/api/admin/products/${encodeURIComponent(productId)}`, {
+      method: 'DELETE',
+    }, adminToken),
+  adminUpdateOrder: (orderId: string, payload: { orderStatus?: string; trackingNumber?: string; paymentStatus?: string }) =>
+    request<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminCreateCoupon: (payload: Record<string, unknown>) =>
+    request<{ coupon: import('../types').Coupon }>('/api/admin/coupons', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminModerateReview: (reviewId: string, status: 'approved' | 'rejected') =>
+    request<{ review: Review }>(`/api/admin/reviews/${encodeURIComponent(reviewId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }, adminToken),
+  adminUpdateSupport: (id: string, status: 'open' | 'in_progress' | 'resolved') =>
+    request<{ ticket: import('../types').SupportRequest }>(`/api/admin/support/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }, adminToken),
+  adminUpdateReturn: (id: string, status: 'approved' | 'refunded' | 'declined') =>
+    request<{ request: import('../types').ReturnRequest }>(`/api/admin/returns/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }, adminToken),
+};

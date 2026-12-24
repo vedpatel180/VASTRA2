@@ -1,0 +1,164 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type {
+  Address,
+  AuditLog,
+  CartItem,
+  Coupon,
+  Order,
+  Product,
+  ReturnRequest,
+  Review,
+  SupportRequest,
+  UserProfile,
+  UserRole,
+} from '../src/types.ts';
+import {
+  SEED_COUPONS,
+  SEED_ORDERS,
+  SEED_PRODUCTS,
+  SEED_REVIEWS,
+  SEED_SUPPORT,
+} from './seed.ts';
+
+export interface StoredUser {
+  id: string;
+  email: string;
+  passwordHash: string;
+  fullName: string;
+  phone: string;
+  role: UserRole;
+  emailVerified: boolean;
+  notificationOrders: boolean;
+  notificationPromos: boolean;
+  addresses: Address[];
+  wishlist: string[];
+  cart: CartItem[];
+  createdAt: string;
+}
+
+export interface BackInStockEntry {
+  id: string;
+  productId: string;
+  variantId: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface StoreData {
+  products: Product[];
+  coupons: Coupon[];
+  users: StoredUser[];
+  orders: Order[];
+  reviews: Review[];
+  returns: ReturnRequest[];
+  supportRequests: SupportRequest[];
+  backInStock: BackInStockEntry[];
+  newsletter: Array<{ email: string; consentAt: string }>;
+  auditLogs: AuditLog[];
+  adminCredentialHash: string | null;
+  orderCounter: number;
+}
+
+const DATA_DIR = path.resolve(process.cwd(), '.data');
+const STORE_PATH = path.join(DATA_DIR, 'vastra-store.json');
+
+function createInitialStore(): StoreData {
+  return {
+    products: structuredClone(SEED_PRODUCTS),
+    coupons: structuredClone(SEED_COUPONS),
+    users: [],
+    orders: structuredClone(SEED_ORDERS),
+    reviews: structuredClone(SEED_REVIEWS),
+    returns: [],
+    supportRequests: structuredClone(SEED_SUPPORT),
+    backInStock: [],
+    newsletter: [],
+    auditLogs: [
+      {
+        id: 'log-init',
+        actorEmail: 'system@vastra',
+        action: 'Catalog Initialized',
+        entityType: 'catalog',
+        entityId: 'vastra-aw26',
+        details: 'Loaded 9 curated garments, 3 active coupons, and initial order history.',
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    adminCredentialHash: null,
+    orderCounter: 1044,
+  };
+}
+
+let memoryStore: StoreData | null = null;
+
+export function loadStore(): StoreData {
+  if (memoryStore) return memoryStore;
+  try {
+    if (fs.existsSync(STORE_PATH)) {
+      const raw = fs.readFileSync(STORE_PATH, 'utf8');
+      const parsed = JSON.parse(raw) as StoreData;
+      if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
+        memoryStore = parsed;
+        return memoryStore;
+      }
+    }
+  } catch (err) {
+    console.error('Failed to read local store, re-initializing:', err);
+  }
+  memoryStore = createInitialStore();
+  saveStore(memoryStore);
+  return memoryStore;
+}
+
+export function saveStore(data: StoreData): void {
+  memoryStore = data;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpPath = `${STORE_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmpPath, STORE_PATH);
+  } catch (err) {
+    console.error('Failed to persist local store:', err);
+  }
+}
+
+export function toPublicProfile(user: StoredUser): UserProfile {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.fullName,
+    phone: user.phone,
+    role: user.role,
+    emailVerified: user.emailVerified,
+    notificationOrders: user.notificationOrders,
+    notificationPromos: user.notificationPromos,
+    addresses: user.addresses,
+    wishlist: user.wishlist,
+    createdAt: user.createdAt,
+  };
+}
+
+export function addAuditLog(
+  store: StoreData,
+  actorEmail: string,
+  action: string,
+  entityType: string,
+  entityId: string,
+  details: string,
+): void {
+  store.auditLogs.unshift({
+    id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    actorEmail,
+    action,
+    entityType,
+    entityId,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+  if (store.auditLogs.length > 200) {
+    store.auditLogs.length = 200;
+  }
+}

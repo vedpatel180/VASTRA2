@@ -1,0 +1,1114 @@
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import { createServer as createViteServer } from 'vite';
+import { z } from 'zod';
+import {
+  constantTimeEqual,
+  extractBearerToken,
+  hashPassword,
+  signSessionToken,
+  verifyPassword,
+  verifySessionToken,
+  type SessionPayload,
+} from './server/auth.ts';
+import {
+  addAuditLog,
+  loadStore,
+  saveStore,
+  toPublicProfile,
+} from './server/store.ts';
+import { isSupabaseConfigured } from './server/supabase.ts';
+import {
+  calculateOrderTotals,
+  getLowStockVariants,
+  getRelatedProducts,
+} from './src/lib/commerce.ts';
+import type { Order, OrderItem, Product, Review } from './src/types.ts';
+
+const PORT = Number(process.env.PORT) || 3000;
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '1mb' }));
+
+// Security headers (iframe-safe for AI Studio preview: no X-Frame-Options: DENY)
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
+// Simple bounded in-memory rate limiter
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const key = `${req.ip || 'unknown'}:${req.path}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      if (rateBuckets.size > 5000) {
+        for (const [k, v] of rateBuckets.entries()) {
+          if (v.resetAt <= now) rateBuckets.delete(k);
+        }
+      }
+      next();
+      return;
+    }
+    if (bucket.count >= maxRequests) {
+      res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
+      return;
+    }
+    bucket.count += 1;
+    next();
+  };
+}
+
+interface AuthedRequest extends Request {
+  session?: SessionPayload;
+}
+
+function requireUser(req: AuthedRequest, res: Response, next: NextFunction) {
+  const token = extractBearerToken(req.headers.authorization);
+  const payload = token ? verifySessionToken(token) : null;
+  if (!payload || payload.role !== 'customer') {
+    res.status(401).json({ error: 'Please sign in to access your account.' });
+    return;
+  }
+  req.session = payload;
+  next();
+}
+
+function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  const token = extractBearerToken(req.headers.authorization);
+  const payload = token ? verifySessionToken(token) : null;
+  if (!payload || payload.role !== 'admin') {
+    res.status(403).json({ error: 'Administrator authorization required.' });
+    return;
+  }
+  req.session = payload;
+  next();
+}
+
+function sanitizeImageUrl(url: string): string {
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString();
+  } catch {
+    // invalid URL
+  }
+  return '/src/assets/images/product_cashmere_overcoat_1798097181092.jpg';
+}
+
+// Validation schemas
+const cartItemSchema = z.object({
+  productId: z.string().min(1).max(120),
+  variantId: z.string().min(1).max(120),
+  quantity: z.number().int().min(1).max(20),
+});
+
+const addressSchema = z.object({
+  label: z.string().trim().min(1).max(40).default('Home'),
+  recipientName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().min(6).max(30),
+  line1: z.string().trim().min(3).max(200),
+  line2: z.string().trim().max(200).optional().default(''),
+  city: z.string().trim().min(2).max(80),
+  state: z.string().trim().min(1).max(80),
+  postalCode: z.string().trim().min(3).max(24),
+  country: z.string().trim().min(2).max(80).default('United States'),
+  isDefault: z.boolean().optional(),
+});
+
+// ------------------------------------------------------------------
+// Health & Public Storefront Routes
+// ------------------------------------------------------------------
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    brand: 'VASTRA',
+    persistenceMode: isSupabaseConfigured() ? 'supabase' : 'local_store',
+    paymentMode: process.env.PAYMENT_MODE === 'live' ? 'live' : 'sandbox',
+  });
+});
+
+app.get('/api/products', (_req, res) => {
+  const store = loadStore();
+  const products = store.products.filter((p) => p.active);
+  const reviews = store.reviews.filter((r) => r.status === 'approved');
+  res.json({ products, reviews });
+});
+
+app.get('/api/products/:slug', (req, res) => {
+  const store = loadStore();
+  const key = req.params.slug;
+  const product = store.products.find((p) => p.active && (p.slug === key || p.id === key));
+  if (!product) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+  const reviews = store.reviews.filter((r) => r.productId === product.id && r.status === 'approved');
+  const related = getRelatedProducts(product, store.products, 3);
+  res.json({ product, reviews, related });
+});
+
+app.post('/api/coupons/validate', (req, res) => {
+  const parsed = z
+    .object({
+      code: z.string().trim().min(1).max(40),
+      items: z.array(cartItemSchema).max(50),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid coupon validation request.' });
+    return;
+  }
+  const store = loadStore();
+  const totals = calculateOrderTotals(parsed.data.items, store.products, parsed.data.code, store.coupons);
+  res.json({
+    valid: Boolean(totals.appliedCoupon),
+    discountCents: totals.discountCents,
+    subtotalCents: totals.subtotalCents,
+    shippingCents: totals.shippingCents,
+    taxCents: totals.taxCents,
+    totalCents: totals.totalCents,
+    coupon: totals.appliedCoupon
+      ? { code: totals.appliedCoupon.code, description: totals.appliedCoupon.description }
+      : undefined,
+    error: totals.couponError ?? undefined,
+  });
+});
+
+// Authoritative server-side order creation with idempotency and inventory check
+app.post('/api/orders', rateLimit(20, 60_000), (req: AuthedRequest, res) => {
+  const parsed = z
+    .object({
+      idempotencyKey: z.string().trim().min(6).max(100),
+      customerEmail: z.string().trim().email().max(180),
+      shippingAddress: addressSchema,
+      items: z.array(cartItemSchema).min(1).max(50),
+      couponCode: z.string().trim().max(40).optional(),
+      paymentMethod: z.enum(['card_sandbox', 'upi_sandbox', 'cod']),
+      notes: z.string().trim().max(500).optional().default(''),
+    })
+    .safeParse(req.body);
+
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please complete all required shipping and payment fields.' });
+    return;
+  }
+
+  const store = loadStore();
+  // Prevent duplicate orders using idempotency key
+  const existing = store.orders.find((o) => o.idempotencyKey === parsed.data.idempotencyKey);
+  if (existing) {
+    res.json({ order: existing });
+    return;
+  }
+
+  // Validate products and stock atomically
+  const orderItems: OrderItem[] = [];
+  for (const reqItem of parsed.data.items) {
+    const product = store.products.find((p) => p.id === reqItem.productId && p.active);
+    if (!product) {
+      res.status(400).json({ error: 'One or more items in your bag are no longer available.' });
+      return;
+    }
+    const variant = product.variants.find((v) => v.id === reqItem.variantId);
+    if (!variant) {
+      res.status(400).json({ error: `Selected option for ${product.name} was not found.` });
+      return;
+    }
+    if (variant.stock < reqItem.quantity) {
+      res.status(409).json({
+        error: `Only ${variant.stock} left in stock for ${product.name} (${variant.colorName} / ${variant.size}).`,
+      });
+      return;
+    }
+    orderItems.push({
+      productId: product.id,
+      variantId: variant.id,
+      productName: product.name,
+      colorName: variant.colorName,
+      size: variant.size,
+      image: product.images[0] || '',
+      objectPosition: product.objectPosition,
+      unitPriceCents: product.priceCents,
+      quantity: reqItem.quantity,
+    });
+  }
+
+  // Authoritative pricing calculation
+  const totals = calculateOrderTotals(
+    parsed.data.items,
+    store.products,
+    parsed.data.couponCode,
+    store.coupons,
+  );
+  if (parsed.data.couponCode?.trim() && !totals.appliedCoupon) {
+    res.status(400).json({ error: totals.couponError || 'Invalid coupon code.' });
+    return;
+  }
+
+  // Decrement stock & increment coupon usage
+  for (const item of orderItems) {
+    const product = store.products.find((p) => p.id === item.productId);
+    const variant = product?.variants.find((v) => v.id === item.variantId);
+    if (variant) variant.stock = Math.max(0, variant.stock - item.quantity);
+  }
+  if (totals.appliedCoupon) {
+    const coupon = store.coupons.find((c) => c.code === totals.appliedCoupon!.code);
+    if (coupon) coupon.usageCount += 1;
+  }
+
+  // Attach userId only if verified bearer token belongs to a customer
+  const token = extractBearerToken(req.headers.authorization);
+  const session = token ? verifySessionToken(token) : null;
+  const userId = session && session.role === 'customer' ? session.sub : null;
+
+  const orderNumber = `VTR-${store.orderCounter++}`;
+  const now = new Date().toISOString();
+  const isCod = parsed.data.paymentMethod === 'cod';
+  const order: Order = {
+    id: `ord-${crypto.randomUUID()}`,
+    orderNumber,
+    idempotencyKey: parsed.data.idempotencyKey,
+    userId,
+    customerEmail: parsed.data.customerEmail.toLowerCase(),
+    shippingAddress: {
+      label: parsed.data.shippingAddress.label,
+      recipientName: parsed.data.shippingAddress.recipientName,
+      phone: parsed.data.shippingAddress.phone,
+      line1: parsed.data.shippingAddress.line1,
+      line2: parsed.data.shippingAddress.line2,
+      city: parsed.data.shippingAddress.city,
+      state: parsed.data.shippingAddress.state,
+      postalCode: parsed.data.shippingAddress.postalCode,
+      country: parsed.data.shippingAddress.country,
+    },
+    items: orderItems,
+    subtotalCents: totals.subtotalCents,
+    discountCents: totals.discountCents,
+    shippingCents: totals.shippingCents,
+    taxCents: totals.taxCents,
+    totalCents: totals.totalCents,
+    couponCode: totals.appliedCoupon?.code ?? null,
+    paymentMethod: parsed.data.paymentMethod,
+    paymentStatus: isCod ? 'cod_due' : 'paid_sandbox',
+    paymentRef: isCod ? `cod_${orderNumber}` : `sbx_${crypto.randomBytes(4).toString('hex')}`,
+    orderStatus: 'confirmed',
+    notes: parsed.data.notes,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  store.orders.unshift(order);
+  addAuditLog(
+    store,
+    order.customerEmail,
+    'Order Placed',
+    'order',
+    order.orderNumber,
+    `${order.items.length} item(s) · $${(order.totalCents / 100).toFixed(2)} (${order.paymentMethod})`,
+  );
+  saveStore(store);
+
+  res.status(201).json({ order });
+});
+
+app.post('/api/orders/track', rateLimit(30, 60_000), (req, res) => {
+  const parsed = z
+    .object({
+      orderNumber: z.string().trim().min(4).max(40),
+      email: z.string().trim().email().max(180),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter a valid order number and email address.' });
+    return;
+  }
+  const store = loadStore();
+  const order = store.orders.find(
+    (o) =>
+      o.orderNumber.toUpperCase() === parsed.data.orderNumber.toUpperCase() &&
+      o.customerEmail.toLowerCase() === parsed.data.email.toLowerCase(),
+  );
+  if (!order) {
+    res.status(404).json({ error: 'No matching order found for that number and email.' });
+    return;
+  }
+  res.json({ order });
+});
+
+app.post('/api/orders/request', rateLimit(15, 60_000), (req, res) => {
+  const parsed = z
+    .object({
+      orderNumber: z.string().trim().min(4).max(40),
+      email: z.string().trim().email().max(180),
+      requestType: z.enum(['cancellation', 'return']),
+      reason: z.string().trim().min(5).max(500),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide a valid reason (at least 5 characters).' });
+    return;
+  }
+  const store = loadStore();
+  const order = store.orders.find(
+    (o) =>
+      o.orderNumber.toUpperCase() === parsed.data.orderNumber.toUpperCase() &&
+      o.customerEmail.toLowerCase() === parsed.data.email.toLowerCase(),
+  );
+  if (!order) {
+    res.status(404).json({ error: 'Order not found.' });
+    return;
+  }
+  if (parsed.data.requestType === 'cancellation' && ['shipped', 'delivered', 'cancelled'].includes(order.orderStatus)) {
+    res.status(400).json({ error: 'Shipped or delivered orders require a return request instead.' });
+    return;
+  }
+  order.orderStatus =
+    parsed.data.requestType === 'cancellation' ? 'cancellation_requested' : 'return_requested';
+  order.updatedAt = new Date().toISOString();
+  store.returns.unshift({
+    id: `ret-${crypto.randomUUID()}`,
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    customerEmail: order.customerEmail,
+    requestType: parsed.data.requestType,
+    reason: parsed.data.reason,
+    status: 'requested',
+    createdAt: order.updatedAt,
+  });
+  addAuditLog(
+    store,
+    order.customerEmail,
+    `${parsed.data.requestType === 'cancellation' ? 'Cancellation' : 'Return'} Requested`,
+    'order',
+    order.orderNumber,
+    parsed.data.reason,
+  );
+  saveStore(store);
+  res.json({ order });
+});
+
+app.post('/api/products/:productId/reviews', rateLimit(10, 60_000), (req: AuthedRequest, res) => {
+  const parsed = z
+    .object({
+      authorName: z.string().trim().min(2).max(80),
+      rating: z.number().int().min(1).max(5),
+      title: z.string().trim().min(2).max(120),
+      body: z.string().trim().min(10).max(1000),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please complete all review fields (minimum 10 characters).' });
+    return;
+  }
+  const store = loadStore();
+  const product = store.products.find((p) => p.id === req.params.productId && p.active);
+  if (!product) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+  const token = extractBearerToken(req.headers.authorization);
+  const session = token ? verifySessionToken(token) : null;
+  const verifiedPurchase = Boolean(
+    session &&
+      store.orders.some(
+        (o) =>
+          o.customerEmail.toLowerCase() === session.email.toLowerCase() &&
+          o.items.some((i) => i.productId === product.id),
+      ),
+  );
+  const review: Review = {
+    id: `rev-${crypto.randomUUID()}`,
+    productId: product.id,
+    authorName: parsed.data.authorName,
+    userId: session?.sub ?? null,
+    rating: parsed.data.rating,
+    title: parsed.data.title,
+    body: parsed.data.body,
+    status: 'approved',
+    verifiedPurchase,
+    createdAt: new Date().toISOString(),
+  };
+  store.reviews.unshift(review);
+  saveStore(store);
+  res.status(201).json({ review });
+});
+
+app.post('/api/alerts/back-in-stock', rateLimit(20, 60_000), (req, res) => {
+  const parsed = z
+    .object({
+      productId: z.string().min(1),
+      variantId: z.string().min(1),
+      email: z.string().trim().email().max(180),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter a valid email address.' });
+    return;
+  }
+  const store = loadStore();
+  const exists = store.backInStock.some(
+    (b) => b.variantId === parsed.data.variantId && b.email.toLowerCase() === parsed.data.email.toLowerCase(),
+  );
+  if (!exists) {
+    store.backInStock.push({
+      id: `bis-${crypto.randomUUID()}`,
+      productId: parsed.data.productId,
+      variantId: parsed.data.variantId,
+      email: parsed.data.email.toLowerCase(),
+      createdAt: new Date().toISOString(),
+    });
+    saveStore(store);
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/newsletter', rateLimit(15, 60_000), (req, res) => {
+  const parsed = z.object({ email: z.string().trim().email().max(180) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter a valid email address.' });
+    return;
+  }
+  const store = loadStore();
+  const email = parsed.data.email.toLowerCase();
+  if (!store.newsletter.some((n) => n.email === email)) {
+    store.newsletter.push({ email, consentAt: new Date().toISOString() });
+    saveStore(store);
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/support', rateLimit(10, 60_000), (req, res) => {
+  const parsed = z
+    .object({
+      name: z.string().trim().min(2).max(100),
+      email: z.string().trim().email().max(180),
+      subject: z.string().trim().min(3).max(160),
+      message: z.string().trim().min(10).max(2000),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please complete every field in the inquiry form.' });
+    return;
+  }
+  const store = loadStore();
+  const id = `sup-${crypto.randomUUID().slice(0, 8)}`;
+  store.supportRequests.unshift({
+    id,
+    ...parsed.data,
+    status: 'open',
+    createdAt: new Date().toISOString(),
+  });
+  saveStore(store);
+  res.status(201).json({ ok: true, id });
+});
+
+// ------------------------------------------------------------------
+// Customer Auth & Account Management Routes
+// ------------------------------------------------------------------
+app.post('/api/auth/register', rateLimit(10, 60_000), (req, res) => {
+  const parsed = z
+    .object({
+      email: z.string().trim().email().max(180),
+      password: z.string().min(8).max(128),
+      fullName: z.string().trim().min(2).max(120),
+      phone: z.string().trim().max(30).optional().default(''),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide a valid email, name, and password (8+ characters).' });
+    return;
+  }
+  const store = loadStore();
+  const email = parsed.data.email.toLowerCase();
+  if (store.users.some((u) => u.email === email)) {
+    res.status(409).json({ error: 'An account with this email already exists.' });
+    return;
+  }
+  const user = {
+    id: `usr-${crypto.randomUUID()}`,
+    email,
+    passwordHash: hashPassword(parsed.data.password),
+    fullName: parsed.data.fullName,
+    phone: parsed.data.phone,
+    role: 'customer' as const,
+    emailVerified: false,
+    notificationOrders: true,
+    notificationPromos: false,
+    addresses: [],
+    wishlist: [],
+    cart: [],
+    createdAt: new Date().toISOString(),
+  };
+  store.users.unshift(user);
+  saveStore(store);
+
+  const token = signSessionToken({ sub: user.id, email: user.email, role: 'customer' });
+  res.status(201).json({ token, user: toPublicProfile(user) });
+});
+
+app.post('/api/auth/login', rateLimit(15, 60_000), (req, res) => {
+  const parsed = z
+    .object({
+      email: z.string().trim().email().max(180),
+      password: z.string().min(1).max(128),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter your email and password.' });
+    return;
+  }
+  const store = loadStore();
+  const user = store.users.find((u) => u.email === parsed.data.email.toLowerCase());
+  if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
+    res.status(401).json({ error: 'Invalid email or password.' });
+    return;
+  }
+  const token = signSessionToken({ sub: user.id, email: user.email, role: 'customer' });
+  res.json({ token, user: toPublicProfile(user) });
+});
+
+app.get('/api/account/me', requireUser, (req: AuthedRequest, res) => {
+  const store = loadStore();
+  const user = store.users.find((u) => u.id === req.session!.sub);
+  if (!user) {
+    res.status(404).json({ error: 'Account not found.' });
+    return;
+  }
+  const orders = store.orders.filter(
+    (o) => o.userId === user.id || o.customerEmail.toLowerCase() === user.email.toLowerCase(),
+  );
+  res.json({ user: toPublicProfile(user), orders });
+});
+
+app.put('/api/account/profile', requireUser, (req: AuthedRequest, res) => {
+  const parsed = z
+    .object({
+      fullName: z.string().trim().min(2).max(120),
+      phone: z.string().trim().max(30),
+      notificationOrders: z.boolean(),
+      notificationPromos: z.boolean(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid profile details.' });
+    return;
+  }
+  const store = loadStore();
+  const user = store.users.find((u) => u.id === req.session!.sub);
+  if (!user) {
+    res.status(404).json({ error: 'Account not found.' });
+    return;
+  }
+  user.fullName = parsed.data.fullName;
+  user.phone = parsed.data.phone;
+  user.notificationOrders = parsed.data.notificationOrders;
+  user.notificationPromos = parsed.data.notificationPromos;
+  saveStore(store);
+  res.json({ user: toPublicProfile(user) });
+});
+
+app.post('/api/account/addresses', requireUser, (req: AuthedRequest, res) => {
+  const parsed = addressSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please complete all required address fields.' });
+    return;
+  }
+  const store = loadStore();
+  const user = store.users.find((u) => u.id === req.session!.sub);
+  if (!user) {
+    res.status(404).json({ error: 'Account not found.' });
+    return;
+  }
+  if (parsed.data.isDefault) {
+    user.addresses.forEach((a) => {
+      a.isDefault = false;
+    });
+  }
+  user.addresses.push({
+    id: `addr-${crypto.randomUUID().slice(0, 8)}`,
+    ...parsed.data,
+    isDefault: parsed.data.isDefault || user.addresses.length === 0,
+  });
+  saveStore(store);
+  res.status(201).json({ user: toPublicProfile(user) });
+});
+
+app.delete('/api/account/addresses/:addressId', requireUser, (req: AuthedRequest, res) => {
+  const store = loadStore();
+  const user = store.users.find((u) => u.id === req.session!.sub);
+  if (!user) {
+    res.status(404).json({ error: 'Account not found.' });
+    return;
+  }
+  user.addresses = user.addresses.filter((a) => a.id !== req.params.addressId);
+  saveStore(store);
+  res.json({ user: toPublicProfile(user) });
+});
+
+app.put('/api/account/wishlist', requireUser, (req: AuthedRequest, res) => {
+  const parsed = z.object({ wishlist: z.array(z.string().max(120)).max(200) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid wishlist update.' });
+    return;
+  }
+  const store = loadStore();
+  const user = store.users.find((u) => u.id === req.session!.sub);
+  if (!user) {
+    res.status(404).json({ error: 'Account not found.' });
+    return;
+  }
+  user.wishlist = Array.from(new Set(parsed.data.wishlist));
+  saveStore(store);
+  res.json({ user: toPublicProfile(user) });
+});
+
+app.delete('/api/account', requireUser, (req: AuthedRequest, res) => {
+  const store = loadStore();
+  store.users = store.users.filter((u) => u.id !== req.session!.sub);
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+// ------------------------------------------------------------------
+// Admin Authentication (First-Run Claim or ADMIN_PASSCODE env var) & Routes
+// ------------------------------------------------------------------
+app.get('/api/admin/status', (_req, res) => {
+  const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+  if (envPasscode) {
+    res.json({ configured: true, mode: 'env_passcode' });
+    return;
+  }
+  const store = loadStore();
+  if (store.adminCredentialHash) {
+    res.json({ configured: true, mode: 'claimed' });
+    return;
+  }
+  res.json({ configured: false, mode: 'claim_required' });
+});
+
+app.post('/api/admin/claim', rateLimit(10, 60_000), (req, res) => {
+  const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+  if (envPasscode) {
+    res.status(403).json({ error: 'Admin access is already configured via environment secret.' });
+    return;
+  }
+  const store = loadStore();
+  if (store.adminCredentialHash) {
+    res.status(403).json({ error: 'Admin password has already been claimed. Please sign in.' });
+    return;
+  }
+  const parsed = z.object({ password: z.string().min(8).max(128) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Choose an admin password of at least 8 characters.' });
+    return;
+  }
+  store.adminCredentialHash = hashPassword(parsed.data.password);
+  addAuditLog(store, 'admin@vastra', 'Admin Credential Claimed', 'security', 'admin', 'First-run admin password configured.');
+  saveStore(store);
+  const token = signSessionToken({ sub: 'admin', email: 'admin@vastra', role: 'admin' }, 60 * 60 * 12);
+  res.status(201).json({ token });
+});
+
+app.post('/api/admin/login', rateLimit(10, 60_000), (req, res) => {
+  const parsed = z.object({ password: z.string().min(1).max(128) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Enter the admin password.' });
+    return;
+  }
+  const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+  const store = loadStore();
+
+  let valid = false;
+  if (envPasscode) {
+    valid = constantTimeEqual(parsed.data.password, envPasscode);
+  } else if (store.adminCredentialHash) {
+    valid = verifyPassword(parsed.data.password, store.adminCredentialHash);
+  } else {
+    res.status(409).json({ error: 'Admin password has not been configured yet.' });
+    return;
+  }
+
+  if (!valid) {
+    res.status(401).json({ error: 'Incorrect administrator password.' });
+    return;
+  }
+  const token = signSessionToken({ sub: 'admin', email: 'admin@vastra', role: 'admin' }, 60 * 60 * 12);
+  res.json({ token });
+});
+
+app.get('/api/admin/overview', requireAdmin, (_req, res) => {
+  const store = loadStore();
+  const revenueCents = store.orders
+    .filter((o) => o.orderStatus !== 'cancelled' && o.orderStatus !== 'returned')
+    .reduce((sum, o) => sum + o.totalCents, 0);
+  const lowStockAlerts = getLowStockVariants(store.products);
+
+  // Group revenue by date for chart
+  const bucketMap = new Map<string, { revenue: number; orders: number }>();
+  for (const order of store.orders) {
+    const dateKey = order.createdAt.slice(0, 10);
+    const prev = bucketMap.get(dateKey) ?? { revenue: 0, orders: 0 };
+    bucketMap.set(dateKey, {
+      revenue: prev.revenue + Math.round(order.totalCents / 100),
+      orders: prev.orders + 1,
+    });
+  }
+  const revenueByDay = Array.from(bucketMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, data]) => ({ date, ...data }));
+
+  res.json({
+    stats: {
+      revenueCents,
+      orderCount: store.orders.length,
+      customerCount: store.users.length,
+      productCount: store.products.filter((p) => p.active).length,
+      lowStockCount: lowStockAlerts.length,
+      pendingReturns: store.returns.filter((r) => r.status === 'requested').length,
+      openTickets: store.supportRequests.filter((t) => t.status !== 'resolved').length,
+    },
+    revenueByDay,
+    products: store.products,
+    orders: store.orders,
+    coupons: store.coupons,
+    reviews: store.reviews,
+    returns: store.returns,
+    supportRequests: store.supportRequests,
+    customers: store.users.map(toPublicProfile),
+    auditLogs: store.auditLogs,
+    lowStockAlerts,
+  });
+});
+
+app.post('/api/admin/products', requireAdmin, (req, res) => {
+  const parsed = z
+    .object({
+      name: z.string().trim().min(3).max(120),
+      sku: z.string().trim().min(3).max(40),
+      gender: z.enum(['women', 'men', 'unisex']),
+      category: z.string().trim().min(2).max(50),
+      collection: z.string().trim().min(2).max(80),
+      priceCents: z.number().int().min(100).max(5_000_000),
+      description: z.string().trim().min(10).max(1200),
+      fabric: z.string().trim().min(3).max(200),
+      care: z.string().trim().min(3).max(200).default('Dry clean only'),
+      origin: z.string().trim().min(2).max(100).default('Made in Italy'),
+      image: z.string().trim().min(1).max(500),
+      colorName: z.string().trim().min(2).max(40).default('Charcoal'),
+      colorHex: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default('#2C2B29'),
+      sizes: z.array(z.string().min(1).max(10)).min(1).max(8).default(['S', 'M', 'L']),
+      initialStock: z.number().int().min(0).max(1000).default(10),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please provide valid product fields.' });
+    return;
+  }
+  const store = loadStore();
+  const id = `vtr-${crypto.randomUUID().slice(0, 8)}`;
+  const slug = `${parsed.data.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-${id.slice(-4)}`;
+  const product: Product = {
+    id,
+    slug,
+    sku: parsed.data.sku.toUpperCase(),
+    name: parsed.data.name,
+    gender: parsed.data.gender,
+    category: parsed.data.category,
+    collection: parsed.data.collection,
+    priceCents: parsed.data.priceCents,
+    compareAtCents: null,
+    description: parsed.data.description,
+    fabric: parsed.data.fabric,
+    care: parsed.data.care,
+    origin: parsed.data.origin,
+    fitNote: 'Tailored architectural fit.',
+    images: [sanitizeImageUrl(parsed.data.image)],
+    objectPosition: '50% 18%',
+    tags: [parsed.data.category.toLowerCase(), parsed.data.collection.toLowerCase(), parsed.data.gender],
+    isNew: true,
+    isTrending: false,
+    isFeatured: false,
+    isSale: false,
+    active: true,
+    createdAt: new Date().toISOString(),
+    variants: parsed.data.sizes.map((size) => ({
+      id: `${id}-${size.toLowerCase()}`,
+      colorName: parsed.data.colorName,
+      colorHex: parsed.data.colorHex,
+      size,
+      stock: parsed.data.initialStock,
+      lowStockThreshold: 4,
+    })),
+  };
+  store.products.unshift(product);
+  addAuditLog(store, 'admin@vastra', 'Product Created', 'product', product.sku, `Created ${product.name}`);
+  saveStore(store);
+  res.status(201).json({ product });
+});
+
+app.patch('/api/admin/products/:productId/stock', requireAdmin, (req, res) => {
+  const parsed = z
+    .object({
+      variantId: z.string().min(1),
+      stock: z.number().int().min(0).max(10000),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid stock value.' });
+    return;
+  }
+  const store = loadStore();
+  const product = store.products.find((p) => p.id === req.params.productId);
+  const variant = product?.variants.find((v) => v.id === parsed.data.variantId);
+  if (!product || !variant) {
+    res.status(404).json({ error: 'Product variant not found.' });
+    return;
+  }
+  variant.stock = parsed.data.stock;
+  addAuditLog(
+    store,
+    'admin@vastra',
+    'Inventory Updated',
+    'variant',
+    variant.id,
+    `${product.name} (${variant.colorName}/${variant.size}) set to ${variant.stock}`,
+  );
+  saveStore(store);
+  res.json({ product });
+});
+
+app.delete('/api/admin/products/:productId', requireAdmin, (req, res) => {
+  const store = loadStore();
+  const product = store.products.find((p) => p.id === req.params.productId);
+  if (!product) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+  product.active = false;
+  addAuditLog(store, 'admin@vastra', 'Product Archived', 'product', product.sku, `Archived ${product.name}`);
+  saveStore(store);
+  res.json({ ok: true });
+});
+
+app.patch('/api/admin/orders/:orderId', requireAdmin, (req, res) => {
+  const parsed = z
+    .object({
+      orderStatus: z
+        .enum([
+          'confirmed',
+          'preparing',
+          'shipped',
+          'delivered',
+          'cancellation_requested',
+          'cancelled',
+          'return_requested',
+          'returned',
+        ])
+        .optional(),
+      trackingNumber: z.string().trim().max(80).optional(),
+      paymentStatus: z
+        .enum(['pending', 'authorized_sandbox', 'paid_sandbox', 'cod_due', 'failed', 'refunded'])
+        .optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid order update.' });
+    return;
+  }
+  const store = loadStore();
+  const order = store.orders.find((o) => o.id === req.params.orderId);
+  if (!order) {
+    res.status(404).json({ error: 'Order not found.' });
+    return;
+  }
+  if (parsed.data.orderStatus) order.orderStatus = parsed.data.orderStatus;
+  if (parsed.data.trackingNumber !== undefined) order.trackingNumber = parsed.data.trackingNumber;
+  if (parsed.data.paymentStatus) order.paymentStatus = parsed.data.paymentStatus;
+  order.updatedAt = new Date().toISOString();
+  addAuditLog(
+    store,
+    'admin@vastra',
+    'Order Updated',
+    'order',
+    order.orderNumber,
+    `Status: ${order.orderStatus}`,
+  );
+  saveStore(store);
+  res.json({ order });
+});
+
+app.post('/api/admin/coupons', requireAdmin, (req, res) => {
+  const parsed = z
+    .object({
+      code: z.string().trim().min(3).max(30),
+      description: z.string().trim().min(3).max(160),
+      discountType: z.enum(['percent', 'fixed']),
+      discountValue: z.number().int().min(1).max(100000),
+      minOrderCents: z.number().int().min(0).default(0),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid coupon details.' });
+    return;
+  }
+  const store = loadStore();
+  const code = parsed.data.code.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (store.coupons.some((c) => c.code === code)) {
+    res.status(409).json({ error: 'Coupon code already exists.' });
+    return;
+  }
+  const coupon = {
+    code,
+    description: parsed.data.description,
+    discountType: parsed.data.discountType,
+    discountValue:
+      parsed.data.discountType === 'percent' ? Math.min(80, parsed.data.discountValue) : parsed.data.discountValue,
+    minOrderCents: parsed.data.minOrderCents,
+    active: true,
+    usageCount: 0,
+  };
+  store.coupons.unshift(coupon);
+  addAuditLog(store, 'admin@vastra', 'Coupon Created', 'coupon', coupon.code, coupon.description);
+  saveStore(store);
+  res.status(201).json({ coupon });
+});
+
+app.patch('/api/admin/reviews/:reviewId', requireAdmin, (req, res) => {
+  const parsed = z.object({ status: z.enum(['approved', 'rejected']) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid moderation status.' });
+    return;
+  }
+  const store = loadStore();
+  const review = store.reviews.find((r) => r.id === req.params.reviewId);
+  if (!review) {
+    res.status(404).json({ error: 'Review not found.' });
+    return;
+  }
+  review.status = parsed.data.status;
+  addAuditLog(store, 'admin@vastra', 'Review Moderated', 'review', review.id, `Marked ${review.status}`);
+  saveStore(store);
+  res.json({ review });
+});
+
+app.patch('/api/admin/support/:id', requireAdmin, (req, res) => {
+  const parsed = z.object({ status: z.enum(['open', 'in_progress', 'resolved']) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid ticket status.' });
+    return;
+  }
+  const store = loadStore();
+  const ticket = store.supportRequests.find((t) => t.id === req.params.id);
+  if (!ticket) {
+    res.status(404).json({ error: 'Support request not found.' });
+    return;
+  }
+  ticket.status = parsed.data.status;
+  saveStore(store);
+  res.json({ ticket });
+});
+
+app.patch('/api/admin/returns/:id', requireAdmin, (req, res) => {
+  const parsed = z.object({ status: z.enum(['approved', 'refunded', 'declined']) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid return status.' });
+    return;
+  }
+  const store = loadStore();
+  const request = store.returns.find((r) => r.id === req.params.id);
+  if (!request) {
+    res.status(404).json({ error: 'Return request not found.' });
+    return;
+  }
+  request.status = parsed.data.status;
+  const order = store.orders.find((o) => o.id === request.orderId);
+  if (order) {
+    if (parsed.data.status === 'refunded') {
+      order.paymentStatus = 'refunded';
+      order.orderStatus = request.requestType === 'cancellation' ? 'cancelled' : 'returned';
+    } else if (parsed.data.status === 'approved' && request.requestType === 'cancellation') {
+      order.orderStatus = 'cancelled';
+    }
+    order.updatedAt = new Date().toISOString();
+  }
+  addAuditLog(store, 'admin@vastra', 'Return Updated', 'return', request.orderNumber, `Status: ${request.status}`);
+  saveStore(store);
+  res.json({ request });
+});
+
+// Unknown API routes return clean JSON 404
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+// SEO endpoints
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain').send(
+    ['User-agent: *', 'Allow: /', 'Disallow: /admin', 'Disallow: /account', 'Disallow: /checkout'].join('\n'),
+  );
+});
+
+app.get('/sitemap.xml', (_req, res) => {
+  const store = loadStore();
+  const base = process.env.APP_URL?.trim() || 'http://localhost:3000';
+  const urls = [
+    '/',
+    '/shop',
+    '/women',
+    '/men',
+    '/collections',
+    '/about',
+    '/contact',
+    ...store.products.filter((p) => p.active).map((p) => `/product/${p.slug}`),
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map((u) => `  <url><loc>${base}${u}</loc></url>`).join('\n')}
+</urlset>`;
+  res.type('application/xml').send(xml);
+});
+
+async function start() {
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      const indexFile = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexFile)) {
+        res.sendFile(indexFile);
+      } else {
+        res.status(404).send('Build output not found.');
+      }
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`VASTRA server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('Failed to start VASTRA server:', err);
+  process.exit(1);
+});
