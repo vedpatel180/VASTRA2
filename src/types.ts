@@ -145,6 +145,14 @@ export interface Order {
   updatedAt: string;
 }
 
+export interface EmailDeliveryInfo {
+  sent: boolean;
+  mode: 'smtp' | 'preview_only';
+  to: string;
+  subject: string;
+  note: string;
+}
+
 export interface Review {
   id: string;
   productId: string;

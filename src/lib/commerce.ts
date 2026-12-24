@@ -1,17 +1,27 @@
 import type { CartItem, Coupon, PricingSummary, Product } from '../types';
+import { CURRENCIES, type SupportedCurrency } from './i18n';
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 35000; // $350.00
 export const STANDARD_SHIPPING_CENTS = 1800; // $18.00
 export const TAX_RATE = 0.08; // 8%
 
-export function formatMoney(cents: number, currency = 'USD'): string {
-  const safe = Number.isFinite(cents) ? cents : 0;
-  return new Intl.NumberFormat('en-US', {
+export function convertUsdCents(usdCents: number, currency: SupportedCurrency = 'USD'): number {
+  const safe = Number.isFinite(usdCents) ? usdCents : 0;
+  const cfg = CURRENCIES[currency] || CURRENCIES.USD;
+  return Math.round(safe * cfg.rateFromUsd);
+}
+
+export function formatMoney(usdCents: number, currency: string = 'USD'): string {
+  const code = (currency in CURRENCIES ? currency : 'USD') as SupportedCurrency;
+  const cfg = CURRENCIES[code];
+  const converted = convertUsdCents(usdCents, code);
+  const wholeOnly = code === 'INR';
+  return new Intl.NumberFormat(cfg.locale, {
     style: 'currency',
-    currency,
+    currency: code,
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(safe / 100);
+    maximumFractionDigits: wholeOnly ? 0 : 2,
+  }).format(converted / 100);
 }
 
 export function validateCoupon(

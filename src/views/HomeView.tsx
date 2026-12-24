@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { ProductImage } from '../components/ProductImage';
+import { useLocale } from '../lib/locale-context';
 import type { PageRoute, Product } from '../types';
 
 const HERO_IMG = '/src/assets/images/hero_vastra_campaign_1798097181439.jpg';
@@ -47,12 +48,14 @@ export function HomeView({
   onToggleWishlist,
   onQuickAdd,
 }: HomeViewProps) {
+  const { tr, language } = useLocale();
+  const isRtl = language === 'ar';
   const featured = products.filter((p) => p.isFeatured).slice(0, 6);
 
   return (
-    <div className="bg-[#F8F7F4]">
+    <div className="bg-[#0E0D0C]">
       {/* Section 1: Campaign Hero */}
-      <section className="relative h-[78vh] min-h-[520px] max-h-[820px] w-full overflow-hidden bg-[#191817]">
+      <section className="relative h-[78vh] min-h-[520px] max-h-[820px] w-full overflow-hidden bg-[#0E0D0C]">
         <ProductImage
           src={HERO_IMG}
           alt="VASTRA Autumn Winter 2026 editorial campaign inside sunlit travertine gallery"
@@ -60,11 +63,15 @@ export function HomeView({
           priority
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[#191817]/88 via-[#191817]/48 to-transparent sm:from-[#191817]/75 sm:via-[#191817]/20"
+          className="absolute inset-0 bg-gradient-to-t from-[#0E0D0C]/92 via-[#0E0D0C]/55 to-[#0E0D0C]/15 sm:from-[#0E0D0C]/85 sm:via-[#0E0D0C]/30"
           aria-hidden="true"
         />
         <div
-          className="hidden sm:block sm:absolute sm:inset-0 sm:bg-gradient-to-r sm:from-[#191817]/75 sm:via-[#191817]/30 sm:to-transparent"
+          className={
+            isRtl
+              ? 'hidden sm:block sm:absolute sm:inset-0 sm:bg-gradient-to-l sm:from-[#0E0D0C]/94 sm:via-[#0E0D0C]/62 sm:to-transparent'
+              : 'hidden sm:block sm:absolute sm:inset-0 sm:bg-gradient-to-r sm:from-[#0E0D0C]/84 sm:via-[#0E0D0C]/35 sm:to-transparent'
+          }
           aria-hidden="true"
         />
 
@@ -73,32 +80,32 @@ export function HomeView({
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-xl text-[#F8F7F4]"
+            className="max-w-xl text-[#F2EFE9]"
           >
-            <p className="text-xs font-medium tracking-[0.14em] text-[#E6E2D9]">
-              Autumn / Winter 2026
+            <p className="text-xs font-medium tracking-[0.14em] text-[#C7B08B]">
+              {tr.heroSeason}
             </p>
-            <h1 className="font-display mt-3 text-[clamp(2.6rem,5vw,4.5rem)] font-normal leading-[1.04] tracking-[-0.01em]">
-              Quiet tailoring in natural form
+            <h1 className="font-display mt-3 text-[clamp(2.6rem,5vw,4.5rem)] font-normal leading-[1.04] tracking-[-0.01em] text-[#F2EFE9]">
+              {tr.heroTitle}
             </h1>
             <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[#E6E2D9]">
-              Architectural outerwear, Italian wool-cashmere, and 22-momme mulberry silk cut for enduring wardrobes.
+              {tr.heroSubtitle}
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <button
                 type="button"
                 onClick={() => onNavigate('shop')}
-                className="inline-flex h-12 items-center gap-2.5 bg-[#F8F7F4] px-7 text-xs font-medium tracking-[0.08em] text-[#191817] transition-colors hover:bg-[#E8E4DC]"
+                className="inline-flex h-12 items-center gap-2.5 bg-[#F2EFE9] px-7 text-xs font-medium tracking-[0.08em] text-[#0E0D0C] transition-colors hover:bg-[#DDD7CC]"
               >
-                <span>Shop the collection</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <span>{tr.heroCta}</span>
+                <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" strokeWidth={1.6} />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('new-arrivals')}
-                className="inline-flex h-12 items-center px-4 text-xs font-medium tracking-[0.08em] text-[#F8F7F4] underline decoration-[#F8F7F4]/50 underline-offset-4 transition-colors hover:decoration-[#F8F7F4]"
+                className="inline-flex h-12 items-center px-4 text-xs font-medium tracking-[0.08em] text-[#F2EFE9] underline decoration-[#C7B08B]/60 underline-offset-4 transition-colors hover:decoration-[#F2EFE9]"
               >
-                New arrivals
+                {tr.heroSecondaryCta}
               </button>
             </div>
           </motion.div>
@@ -107,19 +114,21 @@ export function HomeView({
 
       {/* Section 2: Featured Collection Grid (3-col desktop, 2-col tablet) */}
       <section className="mx-auto max-w-[1440px] px-4 py-20 sm:px-8 lg:px-12 lg:py-24">
-        <div className="flex flex-col items-start justify-between gap-4 border-b border-[#DEDAD1] pb-6 sm:flex-row sm:items-end">
+        <div className="flex flex-col items-start justify-between gap-4 border-b border-[#2B2925] pb-6 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs text-[#5C5954]">Curated selection</p>
-            <h2 className="font-display mt-1 text-3xl font-normal text-[#191817] sm:text-4xl">
-              Featured pieces
+            <p className="text-xs text-[#C7B08B]">{tr.featuredKicker}</p>
+            <h2 className="font-display mt-1 text-3xl font-normal text-[#F2EFE9] sm:text-4xl">
+              {tr.featuredTitle}
             </h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('shop')}
-            className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.06em] text-[#191817] underline decoration-[#DEDAD1] underline-offset-4 transition-colors hover:decoration-[#191817]"
+            className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.06em] text-[#F2EFE9] underline decoration-[#2B2925] underline-offset-4 transition-colors hover:decoration-[#C7B08B]"
           >
-            <span>View entire catalog ({products.length})</span>
+            <span>
+              {tr.viewCatalog} ({products.length})
+            </span>
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
           </button>
         </div>
@@ -139,7 +148,7 @@ export function HomeView({
       </section>
 
       {/* Section 3: Atelier Craftsmanship Split */}
-      <section className="border-y border-[#DEDAD1] bg-[#F0EEE9]">
+      <section className="border-y border-[#2B2925] bg-[#161513]">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-stretch lg:grid-cols-2">
           <div className="aspect-[4/3] w-full overflow-hidden lg:aspect-auto lg:min-h-[580px]">
             <ProductImage
@@ -150,34 +159,34 @@ export function HomeView({
           </div>
 
           <div className="flex flex-col justify-center px-6 py-16 sm:px-12 lg:px-20">
-            <p className="text-xs text-[#4A5240]">01. Material philosophy</p>
-            <h2 className="font-display mt-3 text-3xl font-normal leading-[1.12] text-[#191817] sm:text-5xl">
-              Restraint, proportion, and honest natural cloth
+            <p className="text-xs text-[#C7B08B]">{tr.atelierKicker}</p>
+            <h2 className="font-display mt-3 text-3xl font-normal leading-[1.12] text-[#F2EFE9] sm:text-5xl">
+              {tr.atelierTitle}
             </h2>
-            <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-[#5C5954]">
-              Every VASTRA silhouette begins at heritage mills in Milan, Como, Biella, and Porto. We cut exclusively from single-origin natural fibers—virgin wool, Mongolian cashmere, Belgian flax linen, and Grade-6A mulberry silk—finished with matte horn buttons and breathable cupro linings.
+            <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-[#A6A096]">
+              {tr.atelierBody}
             </p>
-            <div className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t border-[#DEDAD1] pt-8">
+            <div className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t border-[#2B2925] pt-8">
               <div>
-                <p className="font-mono text-lg tabular-nums text-[#191817]">22 mm</p>
-                <p className="mt-1 text-xs text-[#5C5954]">Mulberry silk weight</p>
+                <p className="font-mono text-lg tabular-nums text-[#F2EFE9]">22 mm</p>
+                <p className="mt-1 text-xs text-[#A6A096]">Mulberry silk weight</p>
               </div>
               <div>
-                <p className="font-mono text-lg tabular-nums text-[#191817]">100%</p>
-                <p className="mt-1 text-xs text-[#5C5954]">Natural outer fibers</p>
+                <p className="font-mono text-lg tabular-nums text-[#F2EFE9]">100%</p>
+                <p className="mt-1 text-xs text-[#A6A096]">Natural outer fibers</p>
               </div>
               <div>
-                <p className="font-mono text-lg tabular-nums text-[#191817]">30 days</p>
-                <p className="mt-1 text-xs text-[#5C5954]">Unworn returns</p>
+                <p className="font-mono text-lg tabular-nums text-[#F2EFE9]">30 days</p>
+                <p className="mt-1 text-xs text-[#A6A096]">Unworn returns</p>
               </div>
             </div>
             <div className="mt-10">
               <button
                 type="button"
                 onClick={() => onNavigate('about')}
-                className="inline-flex h-11 items-center gap-2 border border-[#191817] px-6 text-xs font-medium tracking-[0.08em] text-[#191817] transition-colors hover:bg-[#191817] hover:text-[#F8F7F4]"
+                className="inline-flex h-11 items-center gap-2 border border-[#F2EFE9] px-6 text-xs font-medium tracking-[0.08em] text-[#F2EFE9] transition-colors hover:bg-[#F2EFE9] hover:text-[#0E0D0C]"
               >
-                <span>Read our story</span>
+                <span>{tr.readStory}</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
               </button>
             </div>
@@ -187,10 +196,10 @@ export function HomeView({
 
       {/* Section 4: Seasonal Collections Index */}
       <section className="mx-auto max-w-[1440px] px-4 py-20 sm:px-8 lg:px-12 lg:py-24">
-        <div className="border-b border-[#DEDAD1] pb-6">
-          <p className="text-xs text-[#5C5954]">Editorial chapters</p>
-          <h2 className="font-display mt-1 text-3xl font-normal text-[#191817] sm:text-4xl">
-            Explore by collection
+        <div className="border-b border-[#2B2925] pb-6">
+          <p className="text-xs text-[#C7B08B]">{tr.collectionsKicker}</p>
+          <h2 className="font-display mt-1 text-3xl font-normal text-[#F2EFE9] sm:text-4xl">
+            {tr.collectionsTitle}
           </h2>
         </div>
 
@@ -202,7 +211,7 @@ export function HomeView({
               onClick={() => onNavigate('collections', col.name)}
               className="group flex flex-col text-left"
             >
-              <div className="aspect-[3/4] w-full overflow-hidden bg-[#F0EEE9]">
+              <div className="aspect-[3/4] w-full overflow-hidden bg-[#161513]">
                 <ProductImage
                   src={col.image}
                   alt={`${col.name} collection lookbook`}
@@ -210,11 +219,11 @@ export function HomeView({
                   zoom
                 />
               </div>
-              <p className="mt-4 text-xs text-[#5C5954]">{col.season}</p>
-              <h3 className="font-display mt-1 text-2xl font-normal text-[#191817] transition-opacity group-hover:opacity-70">
+              <p className="mt-4 text-xs text-[#C7B08B]">{col.season}</p>
+              <h3 className="font-display mt-1 text-2xl font-normal text-[#F2EFE9] transition-opacity group-hover:opacity-75">
                 {col.name}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#5C5954]">{col.description}</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#A6A096]">{col.description}</p>
             </button>
           ))}
         </div>
@@ -222,3 +231,4 @@ export function HomeView({
     </div>
   );
 }
+

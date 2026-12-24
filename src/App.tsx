@@ -10,6 +10,7 @@ import { initFirebaseAnalytics, signOutFirebase } from './lib/firebase';
 import type {
   CartItem,
   Coupon,
+  EmailDeliveryInfo,
   HydratedCartItem,
   Order,
   PageRoute,
@@ -68,6 +69,7 @@ export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [userOrders, setUserOrders] = useState<Order[]>([]);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [confirmedEmailDelivery, setConfirmedEmailDelivery] = useState<EmailDeliveryInfo | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -233,8 +235,9 @@ export default function App() {
     showToast('Signed out.');
   };
 
-  const handleOrderConfirmed = (order: Order) => {
+  const handleOrderConfirmed = (order: Order, emailDelivery?: EmailDeliveryInfo) => {
     setConfirmedOrder(order);
+    setConfirmedEmailDelivery(emailDelivery ?? null);
     setCart([]);
     setCouponCode('');
     setRoute('order-confirmation');
@@ -248,7 +251,7 @@ export default function App() {
   const isCatalogRoute = ['shop', 'women', 'men', 'collections', 'new-arrivals', 'trending', 'sale', 'wishlist'].includes(route);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8F7F4] text-[#191817]">
+    <div className="flex min-h-screen flex-col bg-[#0E0D0C] text-[#F2EFE9]">
       <Header
         route={route}
         cartCount={cartCount}
@@ -261,17 +264,17 @@ export default function App() {
 
       <main className="flex-1">
         {loading && products.length === 0 ? (
-          <div className="mx-auto max-w-[1440px] px-4 py-24 text-center text-sm text-[#5C5954]">
+          <div className="mx-auto max-w-[1440px] px-4 py-24 text-center text-sm text-[#A6A096]">
             Loading collection...
           </div>
         ) : loadError && products.length === 0 ? (
           <div className="mx-auto max-w-md px-4 py-24 text-center">
-            <p className="font-display text-3xl text-[#191817]">Unable to reach studio catalog</p>
-            <p className="mt-2 text-sm text-[#5C5954]">{loadError}</p>
+            <p className="font-display text-3xl text-[#F2EFE9]">Unable to reach studio catalog</p>
+            <p className="mt-2 text-sm text-[#A6A096]">{loadError}</p>
             <button
               type="button"
               onClick={() => void loadCatalog()}
-              className="mt-6 bg-[#191817] px-6 py-3 text-xs font-medium text-[#F8F7F4]"
+              className="mt-6 bg-[#F2EFE9] px-6 py-3 text-xs font-medium text-[#0E0D0C] transition-colors hover:bg-[#DDD7CC]"
             >
               Retry
             </button>
@@ -335,6 +338,7 @@ export default function App() {
             {route === 'order-confirmation' && confirmedOrder && (
               <OrderConfirmationView
                 order={confirmedOrder}
+                emailDelivery={confirmedEmailDelivery}
                 onContinue={() => navigate('shop')}
                 onTrack={() => navigate('track-order')}
               />
@@ -402,30 +406,30 @@ export default function App() {
           role="dialog"
           aria-modal="true"
           aria-label="Size guide"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#191817]/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-lg bg-[#F8F7F4] p-6 sm:p-8">
-            <div className="flex items-center justify-between border-b border-[#DEDAD1] pb-4">
-              <h2 className="font-display text-2xl text-[#191817]">Studio size guide (cm)</h2>
+          <div className="w-full max-w-lg border border-[#2B2925] bg-[#161513] p-6 text-[#F2EFE9] sm:p-8">
+            <div className="flex items-center justify-between border-b border-[#2B2925] pb-4">
+              <h2 className="font-display text-2xl text-[#F2EFE9]">Studio size guide (cm)</h2>
               <button
                 type="button"
                 onClick={() => setSizeGuideOpen(false)}
                 aria-label="Close size guide"
-                className="flex h-9 w-9 items-center justify-center hover:bg-[#F0EEE9]"
+                className="flex h-9 w-9 items-center justify-center text-[#F2EFE9] hover:bg-[#1E1C19]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <table className="mt-5 w-full text-left text-xs tabular-nums">
               <thead>
-                <tr className="border-b border-[#DEDAD1] text-[#5C5954]">
+                <tr className="border-b border-[#2B2925] text-[#A6A096]">
                   <th className="py-2 font-medium">Size</th>
                   <th className="py-2 font-medium">Chest</th>
                   <th className="py-2 font-medium">Waist</th>
                   <th className="py-2 font-medium">Hip</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DEDAD1]">
+              <tbody className="divide-y divide-[#2B2925] text-[#F2EFE9]">
                 <tr><td className="py-2.5 font-medium">XS</td><td>80–84</td><td>62–66</td><td>88–92</td></tr>
                 <tr><td className="py-2.5 font-medium">S</td><td>85–89</td><td>67–71</td><td>93–97</td></tr>
                 <tr><td className="py-2.5 font-medium">M</td><td>90–95</td><td>72–77</td><td>98–103</td></tr>
@@ -441,7 +445,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 bg-[#191817] px-5 py-2.5 text-xs tracking-[0.04em] text-[#F8F7F4] shadow-lg"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 border border-[#2B2925] bg-[#F2EFE9] px-5 py-2.5 text-xs tracking-[0.04em] text-[#0E0D0C] shadow-lg"
         >
           {toast}
         </div>

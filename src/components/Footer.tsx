@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
+import { CURRENCY_LIST, LANGUAGES, type SupportedCurrency, type SupportedLanguage } from '../lib/i18n';
+import { useLocale } from '../lib/locale-context';
 import type { PageRoute } from '../types';
 
 interface FooterProps {
@@ -7,6 +9,7 @@ interface FooterProps {
 }
 
 export function Footer({ onNavigate }: FooterProps) {
+  const { language, setLanguage, currency, setCurrency, tr } = useLocale();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -28,22 +31,22 @@ export function Footer({ onNavigate }: FooterProps) {
   };
 
   return (
-    <footer className="border-t border-[#DEDAD1] bg-[#F0EEE9] text-[#191817]">
+    <footer className="border-t border-[#2B2925] bg-[#161513] text-[#F2EFE9]">
       <div className="mx-auto max-w-[1440px] px-4 py-16 sm:px-8 lg:px-12 lg:py-20">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <span className="font-display block text-3xl font-medium tracking-[0.26em] text-[#191817]">
+            <span className="font-display block text-3xl font-medium tracking-[0.26em] text-[#F2EFE9]">
               VASTRA
             </span>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#5C5954]">
-              Quiet architectural garments cut from natural European fibers—crafted in small seasonal editions for lasting wear.
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#A6A096]">
+              {tr.footerTagline}
             </p>
 
             <form onSubmit={handleSubscribe} className="mt-8 max-w-sm" noValidate>
-              <label htmlFor="footer-newsletter" className="block text-xs font-medium tracking-[0.04em] text-[#191817]">
-                Seasonal Dispatch
+              <label htmlFor="footer-newsletter" className="block text-xs font-medium tracking-[0.04em] text-[#F2EFE9]">
+                {tr.newsletterTitle}
               </label>
-              <div className="mt-2 flex border-b border-[#191817]">
+              <div className="mt-2 flex border-b border-[#C7B08B]/60 focus-within:border-[#C7B08B]">
                 <input
                   id="footer-newsletter"
                   type="email"
@@ -51,20 +54,20 @@ export function Footer({ onNavigate }: FooterProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email address"
-                  className="min-h-[44px] flex-1 bg-transparent text-sm text-[#191817] placeholder:text-[#767169] focus:outline-none"
+                  className="min-h-[44px] flex-1 bg-transparent text-sm text-[#F2EFE9] placeholder:text-[#8C857A] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={status === 'loading'}
-                  className="min-h-[44px] shrink-0 whitespace-nowrap px-4 text-xs font-medium tracking-[0.06em] text-[#191817] transition-opacity hover:opacity-65 disabled:opacity-40"
+                  className="min-h-[44px] shrink-0 whitespace-nowrap px-4 text-xs font-medium tracking-[0.06em] text-[#C7B08B] transition-opacity hover:opacity-75 disabled:opacity-40"
                 >
-                  {status === 'loading' ? 'Joining...' : 'Subscribe'}
+                  {status === 'loading' ? 'Joining...' : tr.subscribe}
                 </button>
               </div>
               {message && (
                 <p
                   role="status"
-                  className={`mt-2 text-xs ${status === 'error' ? 'text-[#8B2E2E]' : 'text-[#4A5240]'}`}
+                  className={`mt-2 text-xs ${status === 'error' ? 'text-[#E07A7A]' : 'text-[#C7B08B]'}`}
                 >
                   {message}
                 </p>
@@ -74,32 +77,32 @@ export function Footer({ onNavigate }: FooterProps) {
 
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-8 lg:pl-12">
             <div>
-              <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-[#191817]">
+              <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">
                 Wardrobe
               </h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-[#5C5954]">
+              <ul className="mt-4 space-y-2.5 text-sm text-[#A6A096]">
                 <li>
-                  <button type="button" onClick={() => onNavigate('new-arrivals')} className="hover:text-[#191817]">
-                    New Arrivals
+                  <button type="button" onClick={() => onNavigate('new-arrivals')} className="hover:text-[#F2EFE9]">
+                    {tr.heroSecondaryCta}
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('women')} className="hover:text-[#191817]">
-                    Women
+                  <button type="button" onClick={() => onNavigate('women')} className="hover:text-[#F2EFE9]">
+                    {tr.navWomen}
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('men')} className="hover:text-[#191817]">
-                    Men
+                  <button type="button" onClick={() => onNavigate('men')} className="hover:text-[#F2EFE9]">
+                    {tr.navMen}
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('collections')} className="hover:text-[#191817]">
-                    Collections
+                  <button type="button" onClick={() => onNavigate('collections')} className="hover:text-[#F2EFE9]">
+                    {tr.navCollections}
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('sale')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('sale')} className="hover:text-[#F2EFE9]">
                     Seasonal Archive
                   </button>
                 </li>
@@ -107,32 +110,32 @@ export function Footer({ onNavigate }: FooterProps) {
             </div>
 
             <div>
-              <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-[#191817]">
+              <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">
                 Client Services
               </h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-[#5C5954]">
+              <ul className="mt-4 space-y-2.5 text-sm text-[#A6A096]">
                 <li>
-                  <button type="button" onClick={() => onNavigate('track-order')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('track-order')} className="hover:text-[#F2EFE9]">
                     Track Order
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('size-guide')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('size-guide')} className="hover:text-[#F2EFE9]">
                     Size Guide
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('shipping-policy')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('shipping-policy')} className="hover:text-[#F2EFE9]">
                     Shipping
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('returns-policy')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('returns-policy')} className="hover:text-[#F2EFE9]">
                     Returns &amp; Refunds
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('faqs')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('faqs')} className="hover:text-[#F2EFE9]">
                     FAQs
                   </button>
                 </li>
@@ -140,37 +143,37 @@ export function Footer({ onNavigate }: FooterProps) {
             </div>
 
             <div>
-              <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-[#191817]">
+              <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-[#F2EFE9]">
                 House
               </h3>
-              <ul className="mt-4 space-y-2.5 text-sm text-[#5C5954]">
+              <ul className="mt-4 space-y-2.5 text-sm text-[#A6A096]">
                 <li>
-                  <button type="button" onClick={() => onNavigate('about')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('about')} className="hover:text-[#F2EFE9]">
                     Our Atelier
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('contact')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('contact')} className="hover:text-[#F2EFE9]">
                     Contact
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('wishlist')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('wishlist')} className="hover:text-[#F2EFE9]">
                     Wishlist
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('privacy-policy')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('privacy-policy')} className="hover:text-[#F2EFE9]">
                     Privacy Policy
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('terms')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('terms')} className="hover:text-[#F2EFE9]">
                     Terms
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => onNavigate('admin')} className="hover:text-[#191817]">
+                  <button type="button" onClick={() => onNavigate('admin')} className="hover:text-[#F2EFE9]">
                     Admin Console
                   </button>
                 </li>
@@ -179,11 +182,51 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-[#DEDAD1] pt-8 text-xs text-[#5C5954] sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} VASTRA. All rights reserved.</p>
-          <p>Sandbox checkout active — policy text marked draft pending brand review.</p>
+        {/* Language & Currency Bar */}
+        <div className="mt-14 flex flex-col gap-6 border-t border-[#2B2925] pt-8 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="block text-xs text-[#A6A096]">
+              <span>{tr.language}</span>
+              <select
+                id="footer-language-select"
+                aria-label="Select language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+                className="mt-1.5 block h-10 min-w-[150px] border border-[#2B2925] bg-[#0E0D0C] px-3 text-xs text-[#F2EFE9] focus:border-[#C7B08B] focus:outline-none"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.nativeLabel} — {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs text-[#A6A096]">
+              <span>{tr.currency}</span>
+              <select
+                id="footer-currency-select"
+                aria-label="Select currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
+                className="mt-1.5 block h-10 min-w-[190px] border border-[#2B2925] bg-[#0E0D0C] px-3 text-xs text-[#F2EFE9] focus:border-[#C7B08B] focus:outline-none"
+              >
+                {CURRENCY_LIST.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} ({c.symbol}) — {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="text-xs text-[#A6A096] sm:text-right">
+            <p>© {new Date().getFullYear()} VASTRA. All rights reserved.</p>
+            <p className="mt-1">Display prices convert from USD base at reference rates; sandbox checkout active.</p>
+          </div>
         </div>
       </div>
     </footer>
   );
 }
+

@@ -20,6 +20,7 @@ import {
   saveStore,
   toPublicProfile,
 } from './server/store.ts';
+import { isSmtpConfigured, sendOrderConfirmationEmail } from './server/email.ts';
 import { firebaseAdminAuth } from './server/firebase-admin.ts';
 import { getSupabaseStatus, isSupabaseConfigured } from './server/supabase.ts';
 import {
@@ -144,6 +145,7 @@ app.get('/api/health', (_req, res) => {
     brand: 'VASTRA',
     persistenceMode: isSupabaseConfigured() ? 'supabase' : 'local_store',
     paymentMode: process.env.PAYMENT_MODE === 'live' ? 'live' : 'sandbox',
+    emailConfigured: isSmtpConfigured(),
     supabase: getSupabaseStatus(),
   });
 });
@@ -196,7 +198,7 @@ app.post('/api/coupons/validate', (req, res) => {
 });
 
 // Authoritative server-side order creation with idempotency and inventory check
-app.post('/api/orders', rateLimit(20, 60_000), (req: AuthedRequest, res) => {
+app.post('/api/orders', rateLimit(20, 60_000), async (req: AuthedRequest, res) => {
   const parsed = z
     .object({
       idempotencyKey: z.string().trim().min(6).max(100),
@@ -327,10 +329,37 @@ app.post('/api/orders', rateLimit(20, 60_000), (req: AuthedRequest, res) => {
     order.orderNumber,
     `${order.items.length} item(s) · $${(order.totalCents / 100).toFixed(2)} (${order.paymentMethod})`,
   );
+
+  // Determine registered email recipient(s): always notify order email, plus signed-in account email if distinct
+  const registeredRecipients = Array.from(
+    new Set(
+      [order.customerEmail, session?.role === 'customer' ? session.email.toLowerCase() : ''].filter(Boolean),
+    ),
+  );
+  const recipientTo = registeredRecipients.join(', ');
+  const dispatch = await sendOrderConfirmationEmail(order, recipientTo);
+  addAuditLog(
+    store,
+    recipientTo,
+    dispatch.sent ? 'Order Email Sent' : 'Order Email Queued (SMTP unset)',
+    'email',
+    order.orderNumber,
+    dispatch.note,
+  );
+
   saveStore(store);
   void syncOrderToSupabase(order);
 
-  res.status(201).json({ order });
+  res.status(201).json({
+    order,
+    emailDelivery: {
+      sent: dispatch.sent,
+      mode: dispatch.mode,
+      to: dispatch.to,
+      subject: dispatch.subject,
+      note: dispatch.note,
+    },
+  });
 });
 
 app.post('/api/orders/track', rateLimit(30, 60_000), (req, res) => {

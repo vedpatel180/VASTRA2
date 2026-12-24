@@ -22,11 +22,11 @@ export function ProductImage({
   if (failed || !src) {
     return (
       <div
-        className={`flex h-full w-full flex-col items-center justify-center bg-[#EBE7DF] px-4 text-center text-[#5C5954] ${className}`}
+        className={`flex h-full w-full flex-col items-center justify-center bg-[#1E1C19] px-4 text-center text-[#A6A096] ${className}`}
         role="img"
         aria-label={alt}
       >
-        <span className="font-display text-2xl tracking-[0.22em] text-[#191817]">VASTRA</span>
+        <span className="font-display text-2xl tracking-[0.22em] text-[#F2EFE9]">VASTRA</span>
         <span className="mt-2 max-w-[18ch] text-xs">{alt}</span>
       </div>
     );

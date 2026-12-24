@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateOrderTotals,
+  convertUsdCents,
   damerauLevenshtein,
   filterAndSortProducts,
+  formatMoney,
   fuzzySearchScore,
   getLowStockVariants,
   validateCoupon,
@@ -142,3 +144,20 @@ test('getLowStockVariants flags variants at or below threshold', () => {
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].variantId, 'v1');
 });
+
+test('convertUsdCents converts accurately across supported currencies', () => {
+  assert.equal(convertUsdCents(10000, 'USD'), 10000);
+  assert.equal(convertUsdCents(10000, 'INR'), 845000);
+  assert.equal(convertUsdCents(10000, 'AUD'), 15400);
+  assert.equal(convertUsdCents(10000, 'CAD'), 13900);
+  assert.equal(convertUsdCents(10000, 'AED'), 36700);
+});
+
+test('formatMoney formats USD, INR, AUD, CAD, and AED properly', () => {
+  assert.ok(formatMoney(10000, 'USD').includes('100'));
+  assert.ok(formatMoney(10000, 'INR').includes('₹') || formatMoney(10000, 'INR').includes('INR'));
+  assert.ok(formatMoney(10000, 'AUD').includes('154'));
+  assert.ok(formatMoney(10000, 'CAD').includes('139'));
+  assert.ok(formatMoney(10000, 'AED').includes('367'));
+});
+

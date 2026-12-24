@@ -1,0 +1,236 @@
+export type SupportedCurrency = 'USD' | 'INR' | 'AUD' | 'CAD' | 'AED';
+export type SupportedLanguage = 'en' | 'hi' | 'fr' | 'ar';
+
+export interface CurrencyConfig {
+  code: SupportedCurrency;
+  label: string;
+  symbol: string;
+  rateFromUsd: number;
+  locale: string;
+}
+
+export const CURRENCIES: Record<SupportedCurrency, CurrencyConfig> = {
+  USD: { code: 'USD', label: 'US Dollar', symbol: '$', rateFromUsd: 1, locale: 'en-US' },
+  INR: { code: 'INR', label: 'Indian Rupee', symbol: '₹', rateFromUsd: 84.5, locale: 'en-IN' },
+  AUD: { code: 'AUD', label: 'Australian Dollar', symbol: 'A$', rateFromUsd: 1.54, locale: 'en-AU' },
+  CAD: { code: 'CAD', label: 'Canadian Dollar', symbol: 'CA$', rateFromUsd: 1.39, locale: 'en-CA' },
+  AED: { code: 'AED', label: 'UAE Dirham', symbol: 'AED', rateFromUsd: 3.67, locale: 'en-AE' },
+};
+
+export const CURRENCY_LIST: CurrencyConfig[] = Object.values(CURRENCIES);
+
+export interface LanguageOption {
+  code: SupportedLanguage;
+  label: string;
+  nativeLabel: string;
+  dir: 'ltr' | 'rtl';
+}
+
+export const LANGUAGES: LanguageOption[] = [
+  { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr' },
+  { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr' },
+  { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr' },
+  { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl' },
+];
+
+export interface TranslationStrings {
+  navShop: string;
+  navWomen: string;
+  navMen: string;
+  navCollections: string;
+  navAbout: string;
+  bag: string;
+  heroSeason: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroCta: string;
+  heroSecondaryCta: string;
+  featuredKicker: string;
+  featuredTitle: string;
+  viewCatalog: string;
+  atelierKicker: string;
+  atelierTitle: string;
+  atelierBody: string;
+  readStory: string;
+  collectionsKicker: string;
+  collectionsTitle: string;
+  quickAdd: string;
+  searchPlaceholder: string;
+  shoppingBag: string;
+  emptyBag: string;
+  continueShopping: string;
+  proceedCheckout: string;
+  subtotal: string;
+  shipping: string;
+  complimentary: string;
+  tax: string;
+  total: string;
+  language: string;
+  currency: string;
+  newsletterTitle: string;
+  subscribe: string;
+  footerTagline: string;
+}
+
+const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
+  en: {
+    navShop: 'Shop',
+    navWomen: 'Women',
+    navMen: 'Men',
+    navCollections: 'Collections',
+    navAbout: 'About',
+    bag: 'Bag',
+    heroSeason: 'Autumn / Winter 2026',
+    heroTitle: 'Quiet tailoring in natural form',
+    heroSubtitle: 'Architectural outerwear, Italian wool-cashmere, and 22-momme mulberry silk cut for enduring wardrobes.',
+    heroCta: 'Shop the collection',
+    heroSecondaryCta: 'New arrivals',
+    featuredKicker: 'Curated selection',
+    featuredTitle: 'Featured pieces',
+    viewCatalog: 'View entire catalog',
+    atelierKicker: '01. Material philosophy',
+    atelierTitle: 'Restraint, proportion, and honest natural cloth',
+    atelierBody:
+      'Every VASTRA silhouette begins at heritage mills in Milan, Como, Biella, and Porto. We cut exclusively from single-origin natural fibers—virgin wool, Mongolian cashmere, Belgian flax linen, and Grade-6A mulberry silk—finished with matte horn buttons and breathable cupro linings.',
+    readStory: 'Read our story',
+    collectionsKicker: 'Editorial chapters',
+    collectionsTitle: 'Explore by collection',
+    quickAdd: 'Quick add',
+    searchPlaceholder: 'Search garments, fabrics, or collections (typo-tolerant)...',
+    shoppingBag: 'Shopping Bag',
+    emptyBag: 'Your bag is empty',
+    continueShopping: 'Continue shopping',
+    proceedCheckout: 'Proceed to checkout',
+    subtotal: 'Subtotal',
+    shipping: 'Estimated shipping',
+    complimentary: 'Complimentary',
+    tax: 'Estimated tax (8%)',
+    total: 'Total',
+    language: 'Language',
+    currency: 'Currency',
+    newsletterTitle: 'Seasonal Dispatch',
+    subscribe: 'Subscribe',
+    footerTagline: 'Quiet architectural garments cut from natural European fibers—crafted in small seasonal editions for lasting wear.',
+  },
+  hi: {
+    navShop: 'शॉप',
+    navWomen: 'महिला',
+    navMen: 'पुरुष',
+    navCollections: 'कलेक्शन',
+    navAbout: 'हमारे बारे में',
+    bag: 'बैग',
+    heroSeason: 'शरद / शीत 2026',
+    heroTitle: 'प्राकृतिक स्वरूप में शांत टेलरिंग',
+    heroSubtitle: 'आर्किटेक्चरल आउटरवियर, इतालवी वूल-कश्मीरी और 22-मॉम मलबरी सिल्क से तैयार कालातीत परिधान।',
+    heroCta: 'कलेक्शन देखें',
+    heroSecondaryCta: 'नए आगमन',
+    featuredKicker: 'चुनिंदा संग्रह',
+    featuredTitle: 'विशेष परिधान',
+    viewCatalog: 'पूरा कैटलॉग देखें',
+    atelierKicker: '01. सामग्री दर्शन',
+    atelierTitle: 'संयम, अनुपात और शुद्ध प्राकृतिक वस्त्र',
+    atelierBody:
+      'हर VASTRA सिल्हूट मिलान, कोमो, बिएला और पोर्टो की प्रतिष्ठित मिलों से शुरू होता है। हम केवल शुद्ध प्राकृतिक रेशों—वर्जिन वूल, मंगोलियाई कश्मीरी, बेल्जियन लिनन और मलबरी सिल्क का उपयोग करते हैं।',
+    readStory: 'हमारी कहानी पढ़ें',
+    collectionsKicker: 'संपादकीय अध्याय',
+    collectionsTitle: 'कलेक्शन के अनुसार खोजें',
+    quickAdd: 'जल्दी जोड़ें',
+    searchPlaceholder: 'परिधान, कपड़ा या कलेक्शन खोजें...',
+    shoppingBag: 'शॉपिंग बैग',
+    emptyBag: 'आपका बैग खाली है',
+    continueShopping: 'खरीदारी जारी रखें',
+    proceedCheckout: 'चेकआउट पर जाएं',
+    subtotal: 'उपयोग',
+    shipping: 'अनुमानित शिपिंग',
+    complimentary: 'निःशुल्क',
+    tax: 'अनुमानित कर (8%)',
+    total: 'कुल राशि',
+    language: 'भाषा',
+    currency: 'मुद्रा',
+    newsletterTitle: 'मौसमी सूचना',
+    subscribe: 'सदस्य बनें',
+    footerTagline: 'प्राकृतिक यूरोपीय रेशों से निर्मित शांत आर्किटेक्चरल परिधान—लंबे समय तक पहनने के लिए सीमित संस्करण।',
+  },
+  fr: {
+    navShop: 'Boutique',
+    navWomen: 'Femme',
+    navMen: 'Homme',
+    navCollections: 'Collections',
+    navAbout: 'Maison',
+    bag: 'Panier',
+    heroSeason: 'Automne / Hiver 2026',
+    heroTitle: 'La coupe silencieuse en forme naturelle',
+    heroSubtitle: 'Manteaux architecturaux, laine-cachemire italienne et soie de mûrier 22 mommes taillés pour durer.',
+    heroCta: 'Découvrir la collection',
+    heroSecondaryCta: 'Nouveautés',
+    featuredKicker: 'Sélection éditoriale',
+    featuredTitle: 'Pièces signatures',
+    viewCatalog: 'Voir tout le catalogue',
+    atelierKicker: '01. Philosophie des matières',
+    atelierTitle: 'Retenue, proportion et nobles étoffes naturelles',
+    atelierBody:
+      'Chaque silhouette VASTRA naît dans des ateliers historiques à Milan, Côme, Biella et Porto. Nous coupons exclusivement des fibres naturelles d’origine unique.',
+    readStory: 'Lire notre histoire',
+    collectionsKicker: 'Chapitres éditoriaux',
+    collectionsTitle: 'Explorer par collection',
+    quickAdd: 'Ajout rapide',
+    searchPlaceholder: 'Rechercher un vêtement, une matière ou une collection...',
+    shoppingBag: 'Panier',
+    emptyBag: 'Votre panier est vide',
+    continueShopping: 'Continuer les achats',
+    proceedCheckout: 'Passer la commande',
+    subtotal: 'Sous-total',
+    shipping: 'Livraison estimée',
+    complimentary: 'Offerte',
+    tax: 'Taxes estimées (8 %)',
+    total: 'Total',
+    language: 'Langue',
+    currency: 'Devise',
+    newsletterTitle: 'Journal de saison',
+    subscribe: 'S’inscrire',
+    footerTagline: 'Vêtements architecturaux coupés dans des fibres naturelles européennes en éditions limitées.',
+  },
+  ar: {
+    navShop: 'المتجر',
+    navWomen: 'نساء',
+    navMen: 'رجال',
+    navCollections: 'المجموعات',
+    navAbout: 'عن الدار',
+    bag: 'الحقيبة',
+    heroSeason: 'خريف / شتاء 2026',
+    heroTitle: 'خياطة هادئة بخطوط طبيعية',
+    heroSubtitle: 'معاطف معمارية وصوف وكشمير إيطالي وحرير التوت الفاخر المصمم لإطلالة خالدة.',
+    heroCta: 'تسوّق المجموعة',
+    heroSecondaryCta: 'وصل حديثاً',
+    featuredKicker: 'مختارات الدار',
+    featuredTitle: 'القطع المميزة',
+    viewCatalog: 'عرض الكتالوج الكامل',
+    atelierKicker: '01. فلسفة الخامات',
+    atelierTitle: 'البساطة والتوازن والأقمشة الطبيعية الأصيلة',
+    atelierBody:
+      'تبدأ كل قطعة من VASTRA في أعرق المصانع في ميلانو وكومو وبييلا وبورتو باستخدام الألياف الطبيعية الخالصة.',
+    readStory: 'اقرأ قصتنا',
+    collectionsKicker: 'فصول الموسم',
+    collectionsTitle: 'استكشف حسب المجموعة',
+    quickAdd: 'إضافة سريعة',
+    searchPlaceholder: 'ابحث عن قطعة أو خامة أو مجموعة...',
+    shoppingBag: 'حقيبة التسوق',
+    emptyBag: 'حقيبتك فارغة',
+    continueShopping: 'مواصلة التسوق',
+    proceedCheckout: 'إتمام الطلب',
+    subtotal: 'المجموع الفرعي',
+    shipping: 'الشحن التقديري',
+    complimentary: 'مجاني',
+    tax: 'الضريبة التقديرية (8%)',
+    total: 'الإجمالي',
+    language: 'اللغة',
+    currency: 'العملة',
+    newsletterTitle: 'الرسالة الموسمية',
+    subscribe: 'اشترك',
+    footerTagline: 'أزياء معمارية هادئة من ألياف أوروبية طبيعية بإصدارات موسمية محدودة.',
+  },
+};
+
+export function t(lang: SupportedLanguage): TranslationStrings {
+  return TRANSLATIONS[lang] || TRANSLATIONS.en;
+}

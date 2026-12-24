@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
-import { formatMoney } from '../lib/commerce';
+import { useLocale } from '../lib/locale-context';
 import type { Order } from '../types';
 
 const TIMELINE = ['confirmed', 'preparing', 'shipped', 'delivered'];
 
 export function TrackOrderView() {
+  const { money } = useLocale();
   const [orderNumber, setOrderNumber] = useState('');
   const [email, setEmail] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
@@ -48,10 +49,11 @@ export function TrackOrderView() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-8 lg:py-16">
-      <p className="text-xs text-[#5C5954]">Client Services</p>
-      <h1 className="font-display mt-1 text-4xl font-normal text-[#191817]">Track your order</h1>
-      <p className="mt-2 text-sm text-[#5C5954]">
-        Enter your order number (for example <span className="font-mono text-[#191817]">VTR-1042</span>) and email (<span className="font-mono text-[#191817]">collector@example.com</span>) to view fulfillment status.
+      <p className="text-xs text-[#C7B08B]">Client Services</p>
+      <h1 className="font-display mt-1 text-4xl font-normal text-[#F2EFE9]">Track your order</h1>
+      <p className="mt-2 text-sm text-[#A6A096]">
+        Enter your order number (for example <span className="font-mono text-[#F2EFE9]">VTR-1042</span>) and email (
+        <span className="font-mono text-[#F2EFE9]">collector@example.com</span>) to view fulfillment status.
       </p>
 
       <form onSubmit={handleLookup} className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -60,7 +62,7 @@ export function TrackOrderView() {
           value={orderNumber}
           onChange={(e) => setOrderNumber(e.target.value)}
           placeholder="Order number (VTR-1042)"
-          className="h-11 border border-[#DEDAD1] bg-[#F8F7F4] px-3 font-mono text-xs"
+          className="h-11 border border-[#2B2925] bg-[#161513] px-3 font-mono text-xs text-[#F2EFE9] placeholder:text-[#8C857A] focus:border-[#C7B08B] focus:outline-none"
         />
         <input
           type="email"
@@ -68,26 +70,31 @@ export function TrackOrderView() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Order email"
-          className="h-11 border border-[#DEDAD1] bg-[#F8F7F4] px-3 text-sm"
+          className="h-11 border border-[#2B2925] bg-[#161513] px-3 text-sm text-[#F2EFE9] placeholder:text-[#8C857A] focus:border-[#C7B08B] focus:outline-none"
         />
-        <button type="submit" className="h-11 bg-[#191817] text-xs font-medium tracking-[0.06em] text-[#F8F7F4]">
+        <button type="submit" className="h-11 bg-[#F2EFE9] text-xs font-medium tracking-[0.06em] text-[#0E0D0C]">
           Locate order
         </button>
       </form>
 
-      {error && <p role="alert" className="mt-4 text-xs text-[#8B2E2E]">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-xs text-[#E07A7A]">{error}</p>}
 
       {order && (
-        <div className="mt-10 border border-[#DEDAD1] bg-[#F0EEE9] p-6 sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#DEDAD1] pb-4">
+        <div className="mt-10 border border-[#2B2925] bg-[#161513] p-6 sm:p-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#2B2925] pb-4">
             <div>
-              <p className="font-mono text-sm text-[#191817]">{order.orderNumber}</p>
-              <p className="mt-1 text-xs text-[#5C5954]">
-                Status: <strong className="text-[#191817]">{order.orderStatus.replace(/_/g, ' ')}</strong>
-                {order.trackingNumber && <span> · Tracking: <span className="font-mono">{order.trackingNumber}</span></span>}
+              <p className="font-mono text-sm text-[#C7B08B]">{order.orderNumber}</p>
+              <p className="mt-1 text-xs text-[#A6A096]">
+                Status: <strong className="text-[#F2EFE9]">{order.orderStatus.replace(/_/g, ' ')}</strong>
+                {order.trackingNumber && (
+                  <span>
+                    {' '}
+                    · Tracking: <span className="font-mono text-[#F2EFE9]">{order.trackingNumber}</span>
+                  </span>
+                )}
               </p>
             </div>
-            <p className="text-sm font-medium tabular-nums text-[#191817]">{formatMoney(order.totalCents)}</p>
+            <p className="text-sm font-medium tabular-nums text-[#F2EFE9]">{money(order.totalCents)}</p>
           </div>
 
           {/* Fulfillment timeline */}
@@ -96,8 +103,8 @@ export function TrackOrderView() {
               const active = currentIdx >= idx;
               return (
                 <div key={step} className="space-y-2">
-                  <div className={`h-[2px] w-full ${active ? 'bg-[#4A5240]' : 'bg-[#DEDAD1]'}`} />
-                  <p className={`text-xs capitalize ${active ? 'font-medium text-[#191817]' : 'text-[#5C5954]'}`}>
+                  <div className={`h-[2px] w-full ${active ? 'bg-[#C7B08B]' : 'bg-[#2B2925]'}`} />
+                  <p className={`text-xs capitalize ${active ? 'font-medium text-[#F2EFE9]' : 'text-[#A6A096]'}`}>
                     {step}
                   </p>
                 </div>
@@ -105,20 +112,20 @@ export function TrackOrderView() {
             })}
           </div>
 
-          <ul className="mt-8 divide-y divide-[#DEDAD1] border-y border-[#DEDAD1]">
+          <ul className="mt-8 divide-y divide-[#2B2925] border-y border-[#2B2925]">
             {order.items.map((item) => (
-              <li key={`${item.productId}-${item.variantId}`} className="flex justify-between py-3 text-sm">
+              <li key={`${item.productId}-${item.variantId}`} className="flex justify-between py-3 text-sm text-[#F2EFE9]">
                 <span>
                   {item.productName} ({item.colorName} / {item.size}) × {item.quantity}
                 </span>
-                <span className="tabular-nums">{formatMoney(item.unitPriceCents * item.quantity)}</span>
+                <span className="tabular-nums">{money(item.unitPriceCents * item.quantity)}</span>
               </li>
             ))}
           </ul>
 
           {!['cancelled', 'returned', 'cancellation_requested', 'return_requested'].includes(order.orderStatus) && (
             <form onSubmit={handleRequest} className="mt-8 space-y-3">
-              <h2 className="text-xs font-semibold tracking-[0.04em] text-[#191817]">
+              <h2 className="text-xs font-semibold tracking-[0.04em] text-[#F2EFE9]">
                 Request {requestType}
               </h2>
               <textarea
@@ -128,19 +135,20 @@ export function TrackOrderView() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Briefly describe your reason..."
-                className="w-full border border-[#DEDAD1] bg-[#F8F7F4] p-3 text-xs"
+                className="w-full border border-[#2B2925] bg-[#0E0D0C] p-3 text-xs text-[#F2EFE9] placeholder:text-[#8C857A]"
               />
               <button
                 type="submit"
-                className="border border-[#191817] px-5 py-2.5 text-xs font-medium text-[#191817] hover:bg-[#191817] hover:text-[#F8F7F4]"
+                className="border border-[#F2EFE9] px-5 py-2.5 text-xs font-medium text-[#F2EFE9] transition-colors hover:bg-[#F2EFE9] hover:text-[#0E0D0C]"
               >
                 Submit {requestType} request
               </button>
             </form>
           )}
-          {actionMessage && <p className="mt-4 text-xs text-[#4A5240]">{actionMessage}</p>}
+          {actionMessage && <p className="mt-4 text-xs text-[#C7B08B]">{actionMessage}</p>}
         </div>
       )}
     </div>
   );
 }
+

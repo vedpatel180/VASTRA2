@@ -1,4 +1,4 @@
-import type { CartItem, Order, Product, Review, UserProfile } from '../types';
+import type { CartItem, EmailDeliveryInfo, Order, Product, Review, UserProfile } from '../types';
 
 // Auth bearer token is kept strictly in JS memory (never written to localStorage/sessionStorage)
 let authToken: string | null = null;
@@ -78,7 +78,7 @@ export const api = {
     paymentMethod: 'card_sandbox' | 'upi_sandbox' | 'cod';
     notes?: string;
   }) =>
-    request<{ order: Order }>('/api/orders', {
+    request<{ order: Order; emailDelivery?: EmailDeliveryInfo }>('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
