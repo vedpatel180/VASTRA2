@@ -1,13 +1,43 @@
-import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { ProductCard } from '../components/ProductCard';
 import { ProductImage } from '../components/ProductImage';
 import { useLocale } from '../lib/locale-context';
 import type { PageRoute, Product } from '../types';
 
-const HERO_PORTRAIT = '/images/hero_editorial_portrait_dark_1798100555206.jpg';
 const ATELIER_IMG = '/images/product_olive_trench_1798097182540.jpg';
+
+const HERO_SLIDES = [
+  {
+    id: 'cashmere',
+    image: '/images/hero_slide_cashmere_dark_1798175658867.jpg',
+    alt: 'Model wearing sculpted charcoal double-breasted Italian cashmere overcoat over warm ivory turtleneck',
+    caption: 'Cashmere Tailoring',
+    objectPosition: '50% 18%',
+  },
+  {
+    id: 'silk',
+    image: '/images/hero_slide_silk_dark_1798175660382.jpg',
+    alt: 'Three-quarter editorial portrait in draped champagne Grade-6A mulberry silk blouse',
+    caption: 'Mulberry Silk',
+    objectPosition: '50% 18%',
+  },
+  {
+    id: 'menswear',
+    image: '/images/hero_slide_menswear_dark_1798175660742.jpg',
+    alt: 'Menswear portrait wearing tailored warm sand Belgian linen blazer over obsidian merino knit',
+    caption: 'Belgian Linen',
+    objectPosition: '50% 8%',
+  },
+  {
+    id: 'trench',
+    image: '/images/hero_slide_trench_dark_1798175660534.jpg',
+    alt: 'Editorial portrait in structured muted olive organic cotton gabardine trench coat',
+    caption: 'Gabardine Trench',
+    objectPosition: '50% 10%',
+  },
+];
 
 const NEW_ARRIVAL_STRIP_FALLBACKS = [
   {
@@ -75,11 +105,61 @@ export function HomeView({
 }: HomeViewProps) {
   const { tr, money, language } = useLocale();
   const isRtl = language === 'ar';
+  const prefersReducedMotion = useReducedMotion();
+
+  // Hero editorial slider state
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
+  const [slideDir, setSlideDir] = useState(1);
+  const [isHeroPaused, setIsHeroPaused] = useState(false);
+  const swipeStartX = useRef<number | null>(null);
+
   // Default elevated focal card matches the 3rd floating card in the editorial strip
   const [activeStripIdx, setActiveStripIdx] = useState(2);
 
   const featured = useMemo(() => products.filter((p) => p.isFeatured).slice(0, 6), [products]);
   const titleLines = useMemo(() => tr.heroTitle.split('\n'), [tr.heroTitle]);
+  const currentHero = HERO_SLIDES[heroSlideIdx];
+
+  const goToHeroSlide = (nextIdx: number, direction?: number) => {
+    const wrapped = (nextIdx + HERO_SLIDES.length) % HERO_SLIDES.length;
+    setSlideDir(direction ?? (nextIdx >= heroSlideIdx ? 1 : -1));
+    setHeroSlideIdx(wrapped);
+  };
+
+  // Preload remaining hero slides for seamless transitions
+  useEffect(() => {
+    HERO_SLIDES.slice(1).forEach((slide) => {
+      const img = new Image();
+      img.src = slide.image;
+    });
+  }, []);
+
+  // Gentle auto-advance every 5s when not paused and tab is visible
+  useEffect(() => {
+    if (isHeroPaused || prefersReducedMotion) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      setSlideDir(1);
+      setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [isHeroPaused, prefersReducedMotion]);
+
+  const handleHeroPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    swipeStartX.current = e.clientX;
+  };
+
+  const handleHeroPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (swipeStartX.current === null) return;
+    const delta = e.clientX - swipeStartX.current;
+    swipeStartX.current = null;
+    if (Math.abs(delta) < 42) return;
+    if (delta < 0) {
+      goToHeroSlide(heroSlideIdx + (isRtl ? -1 : 1), isRtl ? -1 : 1);
+    } else {
+      goToHeroSlide(heroSlideIdx + (isRtl ? 1 : -1), isRtl ? 1 : -1);
+    }
+  };
 
   const stripCards = useMemo(
     () =>
@@ -137,37 +217,131 @@ export function HomeView({
               </div>
             </motion.div>
 
-            {/* Seamless Studio Portrait (Right in LTR, Left in RTL) */}
-            <motion.div
-              initial={{ opacity: 0, scale: 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-              className={`pointer-events-none relative mx-auto h-[420px] w-full max-w-[460px] sm:h-[520px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[560px] lg:max-w-none ${
+            {/* Seamless Sliding Studio Portrait Carousel (Right in LTR, Left in RTL) */}
+            <div
+              onMouseEnter={() => setIsHeroPaused(true)}
+              onMouseLeave={() => setIsHeroPaused(false)}
+              onFocus={() => setIsHeroPaused(true)}
+              onBlur={() => setIsHeroPaused(false)}
+              onPointerDown={handleHeroPointerDown}
+              onPointerUp={handleHeroPointerUp}
+              onPointerCancel={() => {
+                swipeStartX.current = null;
+              }}
+              role="region"
+              aria-roledescription="carousel"
+              aria-label="Featured seasonal lookbook"
+              className={`relative mx-auto h-[440px] w-full max-w-[460px] touch-pan-y select-none overflow-hidden sm:h-[540px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[580px] lg:max-w-none ${
                 isRtl ? 'lg:left-0' : 'lg:right-0'
               }`}
             >
-              <img
-                src={HERO_PORTRAIT}
-                alt="VASTRA Autumn Winter 2026 editorial portrait in draped ivory silk"
-                referrerPolicy="no-referrer"
-                decoding="sync"
-                fetchPriority="high"
-                className="h-full w-full object-cover object-top brightness-[0.98] contrast-[1.04] saturate-[0.86]"
-              />
-              {/* Four-edge seamless dark vignette fading the portrait invisibly into #0C0C0B */}
+              <AnimatePresence initial={false} custom={slideDir} mode="sync">
+                <motion.div
+                  key={currentHero.id}
+                  custom={slideDir}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0.15, x: (isRtl ? -1 : 1) * slideDir * 68, scale: 1.04 }
+                  }
+                  animate={{ opacity: 1, x: 0, scale: 1.03 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, x: (isRtl ? 1 : -1) * slideDir * 68, scale: 1.04 }
+                  }
+                  transition={{ duration: prefersReducedMotion ? 0.25 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+                  className="pointer-events-none absolute inset-0"
+                >
+                  <img
+                    src={currentHero.image}
+                    alt={currentHero.alt}
+                    referrerPolicy="no-referrer"
+                    decoding="sync"
+                    fetchPriority={heroSlideIdx === 0 ? 'high' : 'auto'}
+                    draggable={false}
+                    style={{ objectPosition: currentHero.objectPosition }}
+                    className="h-full w-full object-cover brightness-[0.98] contrast-[1.05] saturate-[0.92]"
+                  />
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Four-edge seamless dark vignette fading portraits invisibly into #0C0C0B */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-r from-[#0C0C0B] via-transparent to-[#0C0C0B]/85"
+                className={`pointer-events-none absolute inset-0 ${
+                  isRtl
+                    ? 'bg-gradient-to-l from-[#0C0C0B] via-transparent to-[#0C0C0B]/85'
+                    : 'bg-gradient-to-r from-[#0C0C0B] via-transparent to-[#0C0C0B]/85'
+                }`}
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#0C0C0B] via-transparent to-[#0C0C0B]/90"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0C0C0B] via-transparent to-[#0C0C0B]/90"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_46%,transparent_48%,#0C0C0B_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_46%,transparent_44%,#0C0C0B_100%)]"
               />
-            </motion.div>
+
+              {/* Subtle Architectural Carousel Controls */}
+              <div
+                className={`absolute bottom-16 z-10 flex w-full items-center justify-between gap-4 px-4 sm:px-6 lg:bottom-44 lg:px-8 ${
+                  isRtl ? 'flex-row-reverse' : ''
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-3 text-[11px] tracking-[0.1em]">
+                    <span className="font-mono tabular-nums text-[#C7A683]">
+                      0{heroSlideIdx + 1} / 0{HERO_SLIDES.length}
+                    </span>
+                    <span className="h-px w-5 bg-[#F5F2EC]/25" aria-hidden="true" />
+                    <span className="truncate text-[#E6E2D9]">{currentHero.caption}</span>
+                  </div>
+                  <div className="mt-2.5 flex max-w-[200px] items-center gap-1.5" role="tablist" aria-label="Choose lookbook slide">
+                    {HERO_SLIDES.map((slide, idx) => {
+                      const active = idx === heroSlideIdx;
+                      return (
+                        <button
+                          key={slide.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          aria-label={`Slide ${idx + 1}: ${slide.caption}`}
+                          onClick={() => goToHeroSlide(idx)}
+                          className="group relative flex-1 py-2 focus:outline-none"
+                        >
+                          <span
+                            className={`block h-[2px] w-full transition-colors ${
+                              active ? 'bg-[#C7A683]' : 'bg-[#F5F2EC]/20 group-hover:bg-[#F5F2EC]/45'
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Previous slide"
+                    onClick={() => goToHeroSlide(heroSlideIdx - 1, -1)}
+                    className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/65 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
+                  >
+                    <ChevronLeft className="h-4 w-4 rtl:rotate-180" strokeWidth={1.4} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next slide"
+                    onClick={() => goToHeroSlide(heroSlideIdx + 1, 1)}
+                    className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/65 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
+                  >
+                    <ChevronRight className="h-4 w-4 rtl:rotate-180" strokeWidth={1.4} />
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
