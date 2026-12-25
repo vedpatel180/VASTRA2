@@ -60,8 +60,16 @@ export interface StoreData {
   orderCounter: number;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'vastra-data')
+  : path.resolve(process.cwd(), '.data');
 const STORE_PATH = path.join(DATA_DIR, 'vastra-store.json');
+
+function migrateImageUrl(url: string): string {
+  return url.startsWith('/src/assets/images/')
+    ? url.replace('/src/assets/images/', '/images/')
+    : url;
+}
 
 function createInitialStore(): StoreData {
   return {
@@ -81,7 +89,7 @@ function createInitialStore(): StoreData {
         action: 'Catalog Initialized',
         entityType: 'catalog',
         entityId: 'vastra-aw26',
-        details: 'Loaded 9 curated garments, 3 active coupons, and initial order history.',
+        details: 'Loaded 13 curated garments, 3 active coupons, and initial order history.',
         createdAt: new Date().toISOString(),
       },
     ],
@@ -99,16 +107,32 @@ export function loadStore(): StoreData {
       const raw = fs.readFileSync(STORE_PATH, 'utf8');
       const parsed = JSON.parse(raw) as StoreData;
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
+        let changed = false;
+        for (const prod of parsed.products) {
+          const nextImages = prod.images.map(migrateImageUrl);
+          if (nextImages.some((img, i) => img !== prod.images[i])) {
+            prod.images = nextImages;
+            changed = true;
+          }
+        }
+        for (const ord of parsed.orders) {
+          for (const item of ord.items) {
+            const nextImg = migrateImageUrl(item.image);
+            if (nextImg !== item.image) {
+              item.image = nextImg;
+              changed = true;
+            }
+          }
+        }
         const existingIds = new Set(parsed.products.map((p) => p.id));
-        let added = false;
         for (const seedProduct of SEED_PRODUCTS) {
           if (!existingIds.has(seedProduct.id)) {
             parsed.products.push(structuredClone(seedProduct));
-            added = true;
+            changed = true;
           }
         }
         memoryStore = parsed;
-        if (added) saveStore(memoryStore);
+        if (changed) saveStore(memoryStore);
         return memoryStore;
       }
     }

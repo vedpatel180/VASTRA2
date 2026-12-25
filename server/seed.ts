@@ -6,17 +6,17 @@ import type {
   SupportRequest,
 } from '../src/types.ts';
 
-export const HERO_IMAGE = '/src/assets/images/hero_vastra_campaign_1798097181439.jpg';
-export const IMG_CASHMERE_COAT = '/src/assets/images/product_cashmere_overcoat_1798097181092.jpg';
-export const IMG_SILK_SHIRT = '/src/assets/images/product_ivory_silk_shirt_1798097181511.jpg';
-export const IMG_OLIVE_TRENCH = '/src/assets/images/product_olive_trench_1798097182540.jpg';
-export const IMG_CHAMPAGNE_DRESS = '/src/assets/images/product_champagne_dress_1798097181885.jpg';
-export const IMG_LINEN_BLAZER = '/src/assets/images/product_linen_blazer_1798097183077.jpg';
-export const IMG_EDITORIAL_HERO_DARK = '/src/assets/images/hero_editorial_portrait_dark_1798100555206.jpg';
-export const IMG_CLASSIC_HAT = '/src/assets/images/arrival_hat_dark_1798100554067.jpg';
-export const IMG_MINI_WALLET = '/src/assets/images/arrival_wallet_dark_1798100556001.jpg';
-export const IMG_BELT_BAG = '/src/assets/images/arrival_belt_bag_dark_1798100556237.jpg';
-export const IMG_TASSEL_LOAFER = '/src/assets/images/arrival_loafer_dark_1798100556921.jpg';
+export const HERO_IMAGE = '/images/hero_vastra_campaign_1798097181439.jpg';
+export const IMG_CASHMERE_COAT = '/images/product_cashmere_overcoat_1798097181092.jpg';
+export const IMG_SILK_SHIRT = '/images/product_ivory_silk_shirt_1798097181511.jpg';
+export const IMG_OLIVE_TRENCH = '/images/product_olive_trench_1798097182540.jpg';
+export const IMG_CHAMPAGNE_DRESS = '/images/product_champagne_dress_1798097181885.jpg';
+export const IMG_LINEN_BLAZER = '/images/product_linen_blazer_1798097183077.jpg';
+export const IMG_EDITORIAL_HERO_DARK = '/images/hero_editorial_portrait_dark_1798100555206.jpg';
+export const IMG_CLASSIC_HAT = '/images/arrival_hat_dark_1798100554067.jpg';
+export const IMG_MINI_WALLET = '/images/arrival_wallet_dark_1798100556001.jpg';
+export const IMG_BELT_BAG = '/images/arrival_belt_bag_dark_1798100556237.jpg';
+export const IMG_TASSEL_LOAFER = '/images/arrival_loafer_dark_1798100556921.jpg';
 
 export const SEED_PRODUCTS: Product[] = [
   {

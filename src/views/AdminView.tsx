@@ -57,7 +57,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   const [pFabric, setPFabric] = useState('100% Virgin Wool');
   const [pDesc, setPDesc] = useState('');
   const [pColor, setPColor] = useState('Charcoal');
-  const [pImage, setPImage] = useState('/src/assets/images/product_cashmere_overcoat_1798097181092.jpg');
+  const [pImage, setPImage] = useState('/images/product_cashmere_overcoat_1798097181092.jpg');
 
   // Create coupon form
   const [cCode, setCCode] = useState('');
@@ -346,11 +346,11 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
             </div>
             <input required value={pFabric} onChange={(e) => setPFabric(e.target.value)} placeholder="Fabric composition" className={`${compactInput} w-full`} />
             <select value={pImage} onChange={(e) => setPImage(e.target.value)} className={`${compactInput} w-full`}>
-              <option value="/src/assets/images/product_cashmere_overcoat_1798097181092.jpg">Studio: Charcoal Overcoat</option>
-              <option value="/src/assets/images/product_ivory_silk_shirt_1798097181511.jpg">Studio: Ivory Silk Shirt</option>
-              <option value="/src/assets/images/product_olive_trench_1798097182540.jpg">Studio: Olive Trench</option>
-              <option value="/src/assets/images/product_champagne_dress_1798097181885.jpg">Studio: Champagne Satin Gown</option>
-              <option value="/src/assets/images/product_linen_blazer_1798097183077.jpg">Studio: Linen Blazer</option>
+              <option value="/images/product_cashmere_overcoat_1798097181092.jpg">Studio: Charcoal Overcoat</option>
+              <option value="/images/product_ivory_silk_shirt_1798097181511.jpg">Studio: Ivory Silk Shirt</option>
+              <option value="/images/product_olive_trench_1798097182540.jpg">Studio: Olive Trench</option>
+              <option value="/images/product_champagne_dress_1798097181885.jpg">Studio: Champagne Satin Gown</option>
+              <option value="/images/product_linen_blazer_1798097183077.jpg">Studio: Linen Blazer</option>
             </select>
             <textarea required minLength={10} rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Editorial description" className="w-full border border-[#262421] bg-[#0C0C0B] p-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]" />
             <button type="submit" className="h-10 w-full bg-[#F5F2EC] text-xs font-medium text-[#0C0C0B]">

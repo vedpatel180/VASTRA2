@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createServer as createViteServer } from 'vite';
 import { z } from 'zod';
 import {
   constantTimeEqual,
@@ -120,7 +119,7 @@ function sanitizeImageUrl(url: string): string {
   } catch {
     // invalid URL
   }
-  return '/src/assets/images/product_cashmere_overcoat_1798097181092.jpg';
+  return '/images/product_cashmere_overcoat_1798097181092.jpg';
 }
 
 // Validation schemas
@@ -1244,6 +1243,7 @@ ${urls.map((u) => `  <url><loc>${base}${u}</loc></url>`).join('\n')}
 async function start() {
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1259,6 +1259,7 @@ async function start() {
             res.setHeader('Cache-Control', 'no-cache');
           } else if (
             filePath.includes(`${path.sep}assets${path.sep}`) ||
+            filePath.includes(`${path.sep}images${path.sep}`) ||
             filePath.includes(`${path.sep}src${path.sep}assets${path.sep}images${path.sep}`)
           ) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -1282,7 +1283,12 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  console.error('Failed to start VASTRA server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  start().catch((err) => {
+    console.error('Failed to start VASTRA server:', err);
+    process.exit(1);
+  });
+}
+
+export { app };
+export default app;

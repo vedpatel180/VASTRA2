@@ -6,29 +6,29 @@ import { ProductImage } from '../components/ProductImage';
 import { useLocale } from '../lib/locale-context';
 import type { PageRoute, Product } from '../types';
 
-const HERO_PORTRAIT = '/src/assets/images/hero_editorial_portrait_dark_1798100555206.jpg';
-const ATELIER_IMG = '/src/assets/images/product_olive_trench_1798097182540.jpg';
+const HERO_PORTRAIT = '/images/hero_editorial_portrait_dark_1798100555206.jpg';
+const ATELIER_IMG = '/images/product_olive_trench_1798097182540.jpg';
 
 const NEW_ARRIVAL_STRIP_FALLBACKS = [
   {
     id: 'vtr-hat-10',
     label: 'Classic Hat',
-    image: '/src/assets/images/arrival_hat_dark_1798100554067.jpg',
+    image: '/images/arrival_hat_dark_1798100554067.jpg',
   },
   {
     id: 'vtr-wallet-11',
     label: 'Mini Wallet',
-    image: '/src/assets/images/arrival_wallet_dark_1798100556001.jpg',
+    image: '/images/arrival_wallet_dark_1798100556001.jpg',
   },
   {
     id: 'vtr-beltbag-12',
     label: 'Belt Bag',
-    image: '/src/assets/images/arrival_belt_bag_dark_1798100556237.jpg',
+    image: '/images/arrival_belt_bag_dark_1798100556237.jpg',
   },
   {
     id: 'vtr-loafer-13',
     label: 'Shoes',
-    image: '/src/assets/images/arrival_loafer_dark_1798100556921.jpg',
+    image: '/images/arrival_loafer_dark_1798100556921.jpg',
   },
 ];
 
@@ -37,21 +37,21 @@ const COLLECTIONS = [
     name: 'Atelier Winter',
     season: 'Autumn / Winter 2026',
     description: 'Double-faced Italian cashmere and brushed melton wool outerwear.',
-    image: '/src/assets/images/product_cashmere_overcoat_1798097181092.jpg',
+    image: '/images/product_cashmere_overcoat_1798097181092.jpg',
     position: '50% 18%',
   },
   {
     name: 'Monolith Essentials',
     season: 'Permanent Edition',
     description: '22-momme mulberry silk shirting, extra-fine merino, and pleated wool.',
-    image: '/src/assets/images/product_ivory_silk_shirt_1798097181511.jpg',
+    image: '/images/product_ivory_silk_shirt_1798097181511.jpg',
     position: '50% 18%',
   },
   {
     name: 'Evening Quietude',
     season: 'Capsule Edition',
     description: 'Bias-cut champagne silk satin and luminous architectural tailoring.',
-    image: '/src/assets/images/product_champagne_dress_1798097181885.jpg',
+    image: '/images/product_champagne_dress_1798097181885.jpg',
     position: '50% 15%',
   },
 ];
