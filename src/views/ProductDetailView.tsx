@@ -194,14 +194,13 @@ export function ProductDetailView({
                 }
               >
                 <Product3DViewer
-                  imageUrl={gallery[activeImageIdx] || gallery[0]}
+                  slug={product.slug}
                   productName={product.name}
                   sku={product.sku}
                   category={product.category}
                   fabric={product.fabric}
                   colorName={selectedColor || 'Default'}
                   colorHex={selectedColorHex}
-                  objectPosition={product.objectPosition}
                 />
               </Suspense>
             ) : (
