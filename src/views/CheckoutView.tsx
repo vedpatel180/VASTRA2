@@ -369,6 +369,7 @@ export function OrderConfirmationView({
   onTrack: () => void;
 }) {
   const { money } = useLocale();
+  const [showReceipt, setShowReceipt] = useState(false);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-8">
@@ -386,21 +387,48 @@ export function OrderConfirmationView({
         {emailDelivery && (
           <div
             role="status"
-            className={`mt-6 flex items-start gap-3 border p-4 text-xs ${
+            className={`mt-6 border p-4 text-xs ${
               emailDelivery.sent
                 ? 'border-[#6B785A] bg-[#1A1F16] text-[#D8E2C8]'
                 : 'border-[#C7A683]/50 bg-[#1C1B19] text-[#E6E2D9]'
             }`}
           >
-            <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#C7A683]" strokeWidth={1.5} />
-            <div className="space-y-1">
-              <p className="font-medium text-[#F5F2EC]">
-                {emailDelivery.sent
-                  ? `Confirmation email sent to ${emailDelivery.to}`
-                  : `Email receipt prepared for ${emailDelivery.to}`}
-              </p>
-              <p className="text-[#A49E95]">{emailDelivery.note}</p>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#C7A683]" strokeWidth={1.5} />
+                <div className="space-y-1">
+                  <p className="font-medium text-[#F5F2EC]">
+                    {emailDelivery.sent
+                      ? `Confirmation email sent to ${emailDelivery.to}`
+                      : `Digital receipt ready for ${emailDelivery.to}`}
+                  </p>
+                  <p className="text-[#A49E95]">{emailDelivery.note}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReceipt((prev) => !prev)}
+                className="shrink-0 border border-[#C7A683]/50 px-3 py-1.5 text-[11px] font-medium text-[#F5F2EC] transition-colors hover:border-[#C7A683] hover:bg-[#262421]"
+              >
+                {showReceipt ? 'Hide receipt' : 'View receipt'}
+              </button>
             </div>
+
+            {showReceipt && (
+              <div className="mt-4 border-t border-[#262421] pt-4 text-xs text-[#A49E95]">
+                <p className="text-[#F5F2EC]">
+                  <span className="text-[#A49E95]">Subject:</span> {emailDelivery.subject}
+                </p>
+                <p className="mt-1">
+                  <span className="text-[#A49E95]">To:</span> {emailDelivery.to}
+                </p>
+                <p className="mt-1">
+                  <span className="text-[#A49E95]">Shipping destination:</span> {order.shippingAddress.line1},{' '}
+                  {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode},{' '}
+                  {order.shippingAddress.country}
+                </p>
+              </div>
+            )}
           </div>
         )}
 

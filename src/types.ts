@@ -151,6 +151,7 @@ export interface EmailDeliveryInfo {
   to: string;
   subject: string;
   note: string;
+  errorCode?: string;
 }
 
 export interface Review {

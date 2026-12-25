@@ -24,6 +24,19 @@ export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseC
 export const firebaseAuth = getAuth(firebaseApp);
 export const googleProvider = new GoogleAuthProvider();
 
+export function applyFirebaseAuthLanguage(languageCode?: string | null): void {
+  const trimmed = languageCode?.trim();
+  if (!trimmed) {
+    firebaseAuth.useDeviceLanguage();
+    return;
+  }
+  firebaseAuth.languageCode = trimmed;
+}
+
+if (typeof window !== 'undefined') {
+  applyFirebaseAuthLanguage();
+}
+
 let analyticsInstance: Analytics | null = null;
 let recaptchaVerifier: RecaptchaVerifier | null = null;
 

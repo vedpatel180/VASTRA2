@@ -349,7 +349,11 @@ app.post('/api/orders', rateLimit(20, 60_000), async (req: AuthedRequest, res) =
   addAuditLog(
     store,
     recipientTo,
-    dispatch.sent ? 'Order Email Sent' : 'Order Email Queued (SMTP unset)',
+    dispatch.sent
+      ? 'Order Email Sent'
+      : dispatch.errorCode
+        ? `Order Email Fallback (${dispatch.errorCode})`
+        : 'Order Email Queued (SMTP unset)',
     'email',
     order.orderNumber,
     dispatch.note,
@@ -366,6 +370,7 @@ app.post('/api/orders', rateLimit(20, 60_000), async (req: AuthedRequest, res) =
       to: dispatch.to,
       subject: dispatch.subject,
       note: dispatch.note,
+      errorCode: dispatch.errorCode,
     },
   });
 });

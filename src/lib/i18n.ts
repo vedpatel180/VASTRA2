@@ -1,5 +1,5 @@
 export type SupportedCurrency = 'USD' | 'INR' | 'AUD' | 'CAD' | 'AED';
-export type SupportedLanguage = 'en' | 'hi' | 'fr' | 'ar';
+export type SupportedLanguage = 'en' | 'hi' | 'fr' | 'ar' | 'it';
 
 export interface CurrencyConfig {
   code: SupportedCurrency;
@@ -28,6 +28,7 @@ export interface LanguageOption {
 
 export const LANGUAGES: LanguageOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English', dir: 'ltr' },
+  { code: 'it', label: 'Italian', nativeLabel: 'Italiano', dir: 'ltr' },
   { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी', dir: 'ltr' },
   { code: 'fr', label: 'French', nativeLabel: 'Français', dir: 'ltr' },
   { code: 'ar', label: 'Arabic', nativeLabel: 'العربية', dir: 'rtl' },
@@ -249,8 +250,60 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     subscribe: 'اشترك',
     footerTagline: 'أزياء معمارية هادئة من ألياف أوروبية طبيعية بإصدارات موسمية محدودة.',
   },
+  it: {
+    navAll: 'Tutto',
+    navShop: 'Boutique',
+    navWomen: 'Donna',
+    navMen: 'Uomo',
+    navCollections: 'Collezioni',
+    navAbout: 'Atelier',
+    searchLabel: 'Cerca',
+    bag: 'Borsa',
+    newArrivalLine1: 'Nuovi',
+    newArrivalLine2: 'Arrivi',
+    heroSeason: 'Autunno / Inverno 2026',
+    heroTitle: 'Essenza\nDella Forma',
+    heroSubtitle: 'Cappotti scultorei, seta di gelso e pelletteria progettati per un guardaroba senza tempo.',
+    heroCta: 'Scopri la collezione',
+    heroSecondaryCta: 'Nuovi arrivi',
+    featuredKicker: 'Selezione curata',
+    featuredTitle: 'Capi iconici',
+    viewCatalog: 'Vedi tutto il catalogo',
+    atelierKicker: '01. Filosofia dei materiali',
+    atelierTitle: 'Equilibrio, proporzione e fibre naturali autentiche',
+    atelierBody:
+      'Ogni silhouette VASTRA nasce in storici lanifici e seterie tra Milano, Como, Biella e Porto. Utilizziamo esclusivamente fibre naturali monorigine: lana vergine, cashmere, lino belga e seta di gelso.',
+    readStory: 'La nostra storia',
+    collectionsKicker: 'Capitoli editoriali',
+    collectionsTitle: 'Esplora per collezione',
+    quickAdd: 'Aggiungi',
+    searchPlaceholder: 'Cerca capi, tessuti o collezioni...',
+    shoppingBag: 'Borsa',
+    emptyBag: 'La tua borsa è vuota',
+    continueShopping: 'Continua lo shopping',
+    proceedCheckout: 'Procedi al checkout',
+    subtotal: 'Subtotale',
+    shipping: 'Spedizione stimata',
+    complimentary: 'Gratuita',
+    tax: 'Tasse stimate (8%)',
+    total: 'Totale',
+    language: 'Lingua',
+    currency: 'Valuta',
+    newsletterTitle: 'Dispaccio stagionale',
+    subscribe: 'Iscriviti',
+    footerTagline: 'Capi architettonici in fibre naturali europee realizzati in piccole edizioni stagionali.',
+  },
 };
 
 export function t(lang: SupportedLanguage): TranslationStrings {
   return TRANSLATIONS[lang] || TRANSLATIONS.en;
+}
+
+export function resolveFirebaseLanguageTarget(
+  explicitLanguage: SupportedLanguage | null | undefined,
+): { mode: 'explicit'; languageCode: SupportedLanguage } | { mode: 'device' } {
+  if (explicitLanguage && explicitLanguage in TRANSLATIONS) {
+    return { mode: 'explicit', languageCode: explicitLanguage };
+  }
+  return { mode: 'device' };
 }
