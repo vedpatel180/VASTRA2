@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Search, ShoppingBag, User, X } from 'lucide-react';
+import { ChevronDown, Globe, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CURRENCY_LIST, LANGUAGES, type SupportedCurrency, type SupportedLanguage } from '../lib/i18n';
 import { useLocale } from '../lib/locale-context';
@@ -71,7 +71,7 @@ export function Header({
           </button>
 
           {/* Zone 2: Minimal centered single-line navigation links */}
-          <nav aria-label="Primary navigation" className="hidden items-center gap-10 md:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex lg:gap-8">
             {navItems.map((item) => (
               <button
                 key={item.route}
@@ -85,8 +85,8 @@ export function Header({
             ))}
           </nav>
 
-          {/* Zone 3: Minimal editorial utility icons + signature two-line drawer trigger */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-5">
+          {/* Zone 3: Search + inline Language & Currency + Account, Bag & Drawer trigger */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
             <button
               type="button"
               onClick={onOpenSearch}
@@ -94,8 +94,58 @@ export function Header({
               aria-label="Search catalog"
             >
               <Search className="h-[16px] w-[16px]" strokeWidth={1.5} />
-              <span className="hidden whitespace-nowrap lg:inline">{tr.searchLabel}</span>
+              <span className="hidden whitespace-nowrap xl:inline">{tr.searchLabel}</span>
             </button>
+
+            {/* Language & Currency selectors right beside Search (desktop/tablet) */}
+            <div className="hidden items-center gap-1.5 border-l border-[#262421] pl-3 sm:flex rtl:border-l-0 rtl:border-r rtl:pl-0 rtl:pr-3">
+              <div className="relative flex items-center">
+                <Globe
+                  className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#C7A683] rtl:left-auto rtl:right-2"
+                  strokeWidth={1.4}
+                  aria-hidden="true"
+                />
+                <select
+                  id="header-language-select"
+                  aria-label="Select language"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+                  className="h-8 cursor-pointer appearance-none border border-[#262421] bg-[#141413]/90 py-0 pl-7 pr-6 text-[11px] font-medium tracking-[0.03em] text-[#F5F2EC] transition-colors hover:border-[#C7A683]/60 focus:border-[#C7A683] focus:outline-none rtl:pl-6 rtl:pr-7"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code} className="bg-[#141413] text-[#F5F2EC]">
+                      {l.nativeLabel}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#A49E95] rtl:right-auto rtl:left-1.5"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div className="relative flex items-center">
+                <select
+                  id="header-currency-select"
+                  aria-label="Select currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
+                  className="h-8 cursor-pointer appearance-none border border-[#262421] bg-[#141413]/90 py-0 pl-2.5 pr-6 text-[11px] font-medium tabular-nums tracking-[0.04em] text-[#F5F2EC] transition-colors hover:border-[#C7A683]/60 focus:border-[#C7A683] focus:outline-none rtl:pl-6 rtl:pr-2.5"
+                >
+                  {CURRENCY_LIST.map((c) => (
+                    <option key={c.code} value={c.code} className="bg-[#141413] text-[#F5F2EC]">
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#A49E95] rtl:right-auto rtl:left-1.5"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
 
             <button
               type="button"

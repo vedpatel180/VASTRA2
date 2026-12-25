@@ -109,9 +109,12 @@ export function HomeView({
 
   // Hero editorial slider state
   const [heroSlideIdx, setHeroSlideIdx] = useState(0);
-  const [slideDir, setSlideDir] = useState(1);
   const [isHeroPaused, setIsHeroPaused] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [cycleKey, setCycleKey] = useState(0);
   const swipeStartX = useRef<number | null>(null);
+  const carouselViewportRef = useRef<HTMLDivElement | null>(null);
 
   // Default elevated focal card matches the 3rd floating card in the editorial strip
   const [activeStripIdx, setActiveStripIdx] = useState(2);
@@ -120,10 +123,10 @@ export function HomeView({
   const titleLines = useMemo(() => tr.heroTitle.split('\n'), [tr.heroTitle]);
   const currentHero = HERO_SLIDES[heroSlideIdx];
 
-  const goToHeroSlide = (nextIdx: number, direction?: number) => {
+  const goToHeroSlide = (nextIdx: number) => {
     const wrapped = (nextIdx + HERO_SLIDES.length) % HERO_SLIDES.length;
-    setSlideDir(direction ?? (nextIdx >= heroSlideIdx ? 1 : -1));
     setHeroSlideIdx(wrapped);
+    setCycleKey((k) => k + 1);
   };
 
   // Preload remaining hero slides for seamless transitions
@@ -134,31 +137,57 @@ export function HomeView({
     });
   }, []);
 
-  // Gentle auto-advance every 5s when not paused and tab is visible
+  // Gentle auto-advance every 5s when not paused, not dragging, and tab is visible
   useEffect(() => {
-    if (isHeroPaused || prefersReducedMotion) return;
+    if (isHeroPaused || isDragging || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      setSlideDir(1);
       setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+      setCycleKey((k) => k + 1);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [isHeroPaused, prefersReducedMotion]);
+  }, [isHeroPaused, isDragging, prefersReducedMotion, cycleKey]);
 
   const handleHeroPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    // Ignore pointer starts on buttons inside the carousel
+    if ((e.target as HTMLElement).closest('button')) return;
     swipeStartX.current = e.clientX;
+    setIsDragging(true);
+    setDragOffset(0);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handleHeroPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (swipeStartX.current === null) return;
+    const delta = e.clientX - swipeStartX.current;
+    // Slight elastic resistance when pulling beyond first/last slide
+    const clamped = Math.max(-220, Math.min(220, delta));
+    setDragOffset(clamped);
+  };
+
+  const finishHeroDrag = (clientX: number | null) => {
+    if (swipeStartX.current === null) return;
+    const delta = clientX !== null ? clientX - swipeStartX.current : dragOffset;
+    swipeStartX.current = null;
+    setIsDragging(false);
+    setDragOffset(0);
+    if (Math.abs(delta) < 48) return;
+    if (delta < 0) {
+      goToHeroSlide(heroSlideIdx + (isRtl ? -1 : 1));
+    } else {
+      goToHeroSlide(heroSlideIdx + (isRtl ? 1 : -1));
+    }
   };
 
   const handleHeroPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (swipeStartX.current === null) return;
-    const delta = e.clientX - swipeStartX.current;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    finishHeroDrag(e.clientX);
+  };
+
+  const handleHeroPointerCancel = () => {
     swipeStartX.current = null;
-    if (Math.abs(delta) < 42) return;
-    if (delta < 0) {
-      goToHeroSlide(heroSlideIdx + (isRtl ? -1 : 1), isRtl ? -1 : 1);
-    } else {
-      goToHeroSlide(heroSlideIdx + (isRtl ? 1 : -1), isRtl ? 1 : -1);
-    }
+    setIsDragging(false);
+    setDragOffset(0);
   };
 
   const stripCards = useMemo(
@@ -217,54 +246,71 @@ export function HomeView({
               </div>
             </motion.div>
 
-            {/* Seamless Sliding Studio Portrait Carousel (Right in LTR, Left in RTL) */}
+            {/* Modern Full-Track Horizontal Sliding Studio Portrait Carousel */}
             <div
+              ref={carouselViewportRef}
               onMouseEnter={() => setIsHeroPaused(true)}
-              onMouseLeave={() => setIsHeroPaused(false)}
+              onMouseLeave={() => {
+                setIsHeroPaused(false);
+                if (isDragging) finishHeroDrag(null);
+              }}
               onFocus={() => setIsHeroPaused(true)}
               onBlur={() => setIsHeroPaused(false)}
               onPointerDown={handleHeroPointerDown}
+              onPointerMove={handleHeroPointerMove}
               onPointerUp={handleHeroPointerUp}
-              onPointerCancel={() => {
-                swipeStartX.current = null;
-              }}
+              onPointerCancel={handleHeroPointerCancel}
               role="region"
               aria-roledescription="carousel"
               aria-label="Featured seasonal lookbook"
               className={`relative mx-auto h-[440px] w-full max-w-[460px] touch-pan-y select-none overflow-hidden sm:h-[540px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[580px] lg:max-w-none ${
-                isRtl ? 'lg:left-0' : 'lg:right-0'
-              }`}
+                isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              } ${isRtl ? 'lg:left-0' : 'lg:right-0'}`}
             >
-              <AnimatePresence initial={false} custom={slideDir} mode="sync">
-                <motion.div
-                  key={currentHero.id}
-                  custom={slideDir}
-                  initial={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0.15, x: (isRtl ? -1 : 1) * slideDir * 68, scale: 1.04 }
-                  }
-                  animate={{ opacity: 1, x: 0, scale: 1.03 }}
-                  exit={
-                    prefersReducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, x: (isRtl ? 1 : -1) * slideDir * 68, scale: 1.04 }
-                  }
-                  transition={{ duration: prefersReducedMotion ? 0.25 : 0.72, ease: [0.22, 1, 0.36, 1] }}
-                  className="pointer-events-none absolute inset-0"
-                >
-                  <img
-                    src={currentHero.image}
-                    alt={currentHero.alt}
-                    referrerPolicy="no-referrer"
-                    decoding="sync"
-                    fetchPriority={heroSlideIdx === 0 ? 'high' : 'auto'}
-                    draggable={false}
-                    style={{ objectPosition: currentHero.objectPosition }}
-                    className="h-full w-full object-cover brightness-[0.98] contrast-[1.05] saturate-[0.92]"
-                  />
-                </motion.div>
-              </AnimatePresence>
+              {/* Full-width horizontal sliding rail */}
+              <motion.div
+                className="flex h-full w-full will-change-transform"
+                style={{
+                  direction: 'ltr',
+                  transform: `translate3d(calc(${-heroSlideIdx * 100}% + ${isRtl ? -dragOffset : dragOffset}px), 0, 0)`,
+                  transition:
+                    isDragging || prefersReducedMotion
+                      ? 'none'
+                      : 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                {HERO_SLIDES.map((slide, idx) => {
+                  const isActive = idx === heroSlideIdx;
+                  const distance = idx - heroSlideIdx;
+                  return (
+                    <div
+                      key={slide.id}
+                      aria-hidden={!isActive}
+                      className="relative h-full w-full shrink-0 overflow-hidden bg-[#0C0C0B]"
+                    >
+                      <img
+                        src={slide.image}
+                        alt={slide.alt}
+                        referrerPolicy="no-referrer"
+                        decoding="sync"
+                        fetchPriority={idx === 0 ? 'high' : 'auto'}
+                        draggable={false}
+                        style={{
+                          objectPosition: slide.objectPosition,
+                          transform: prefersReducedMotion
+                            ? 'none'
+                            : `scale(${isActive ? 1.02 : 1.12}) translate3d(${distance * -10}%, 0, 0)`,
+                          opacity: isActive ? 1 : 0.45,
+                          transition: prefersReducedMotion
+                            ? 'none'
+                            : 'transform 960ms cubic-bezier(0.22, 1, 0.36, 1), opacity 640ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        }}
+                        className="pointer-events-none h-full w-full object-cover brightness-[0.98] contrast-[1.06] saturate-[0.92] will-change-transform"
+                      />
+                    </div>
+                  );
+                })}
+              </motion.div>
 
               {/* Four-edge seamless dark vignette fading portraits invisibly into #0C0C0B */}
               <div
@@ -284,21 +330,32 @@ export function HomeView({
                 className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_78%_76%_at_50%_46%,transparent_44%,#0C0C0B_100%)]"
               />
 
-              {/* Subtle Architectural Carousel Controls */}
+              {/* Subtle Architectural Carousel Controls with Animated Progress Fill */}
               <div
                 className={`absolute bottom-16 z-10 flex w-full items-center justify-between gap-4 px-4 sm:px-6 lg:bottom-44 lg:px-8 ${
                   isRtl ? 'flex-row-reverse' : ''
                 }`}
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-3 text-[11px] tracking-[0.1em]">
-                    <span className="font-mono tabular-nums text-[#C7A683]">
+                  <div className="flex items-center gap-3 overflow-hidden text-[11px] tracking-[0.1em]">
+                    <span className="font-mono shrink-0 tabular-nums text-[#C7A683]">
                       0{heroSlideIdx + 1} / 0{HERO_SLIDES.length}
                     </span>
-                    <span className="h-px w-5 bg-[#F5F2EC]/25" aria-hidden="true" />
-                    <span className="truncate text-[#E6E2D9]">{currentHero.caption}</span>
+                    <span className="h-px w-5 shrink-0 bg-[#F5F2EC]/25" aria-hidden="true" />
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={currentHero.id}
+                        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                        className="truncate text-[#E6E2D9]"
+                      >
+                        {currentHero.caption}
+                      </motion.span>
+                    </AnimatePresence>
                   </div>
-                  <div className="mt-2.5 flex max-w-[200px] items-center gap-1.5" role="tablist" aria-label="Choose lookbook slide">
+                  <div className="mt-2.5 flex max-w-[220px] items-center gap-1.5" role="tablist" aria-label="Choose lookbook slide">
                     {HERO_SLIDES.map((slide, idx) => {
                       const active = idx === heroSlideIdx;
                       return (
@@ -311,11 +368,21 @@ export function HomeView({
                           onClick={() => goToHeroSlide(idx)}
                           className="group relative flex-1 py-2 focus:outline-none"
                         >
-                          <span
-                            className={`block h-[2px] w-full transition-colors ${
-                              active ? 'bg-[#C7A683]' : 'bg-[#F5F2EC]/20 group-hover:bg-[#F5F2EC]/45'
-                            }`}
-                          />
+                          <span className="relative block h-[2px] w-full overflow-hidden bg-[#F5F2EC]/20 transition-colors group-hover:bg-[#F5F2EC]/35">
+                            {active && (
+                              <motion.span
+                                key={`${slide.id}-${cycleKey}`}
+                                initial={{ scaleX: prefersReducedMotion || isHeroPaused ? 1 : 0 }}
+                                animate={{ scaleX: 1 }}
+                                transition={{
+                                  duration: prefersReducedMotion || isHeroPaused ? 0 : 5,
+                                  ease: 'linear',
+                                }}
+                                style={{ transformOrigin: isRtl ? 'right' : 'left' }}
+                                className="absolute inset-0 block bg-[#C7A683]"
+                              />
+                            )}
+                          </span>
                         </button>
                       );
                     })}
@@ -326,16 +393,16 @@ export function HomeView({
                   <button
                     type="button"
                     aria-label="Previous slide"
-                    onClick={() => goToHeroSlide(heroSlideIdx - 1, -1)}
-                    className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/65 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
+                    onClick={() => goToHeroSlide(heroSlideIdx - 1)}
+                    className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/70 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
                   >
                     <ChevronLeft className="h-4 w-4 rtl:rotate-180" strokeWidth={1.4} />
                   </button>
                   <button
                     type="button"
                     aria-label="Next slide"
-                    onClick={() => goToHeroSlide(heroSlideIdx + 1, 1)}
-                    className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/65 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
+                    onClick={() => goToHeroSlide(heroSlideIdx + 1)}
+                    className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/70 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
                   >
                     <ChevronRight className="h-4 w-4 rtl:rotate-180" strokeWidth={1.4} />
                   </button>

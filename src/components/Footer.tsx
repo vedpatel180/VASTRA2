@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../lib/api';
-import { CURRENCY_LIST, LANGUAGES, type SupportedCurrency, type SupportedLanguage } from '../lib/i18n';
 import { useLocale } from '../lib/locale-context';
 import type { PageRoute } from '../types';
 
@@ -9,7 +8,7 @@ interface FooterProps {
 }
 
 export function Footer({ onNavigate }: FooterProps) {
-  const { language, setLanguage, currency, setCurrency, tr } = useLocale();
+  const { tr } = useLocale();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
@@ -182,48 +181,10 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
         </div>
 
-        {/* Language & Currency Bar */}
-        <div className="mt-14 flex flex-col gap-6 border-t border-[#262421] pt-8 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex flex-wrap items-end gap-4">
-            <label className="block text-xs text-[#A49E95]">
-              <span>{tr.language}</span>
-              <select
-                id="footer-language-select"
-                aria-label="Select language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="mt-1.5 block h-10 min-w-[150px] border border-[#262421] bg-[#0C0C0B] px-3 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
-              >
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.nativeLabel} — {l.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block text-xs text-[#A49E95]">
-              <span>{tr.currency}</span>
-              <select
-                id="footer-currency-select"
-                aria-label="Select currency"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
-                className="mt-1.5 block h-10 min-w-[190px] border border-[#262421] bg-[#0C0C0B] px-3 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
-              >
-                {CURRENCY_LIST.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} ({c.symbol}) — {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="text-xs text-[#A49E95] sm:text-right">
-            <p>© {new Date().getFullYear()} VASTRA. All rights reserved.</p>
-            <p className="mt-1">Display prices convert from USD base at reference rates; sandbox checkout active.</p>
-          </div>
+        {/* Copyright & disclosure bar */}
+        <div className="mt-14 flex flex-col gap-2 border-t border-[#262421] pt-8 text-xs text-[#A49E95] sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} VASTRA. All rights reserved.</p>
+          <p>Display prices convert from USD base at reference rates; sandbox checkout active.</p>
         </div>
       </div>
     </footer>

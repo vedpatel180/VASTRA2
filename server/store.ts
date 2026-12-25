@@ -108,11 +108,48 @@ export function loadStore(): StoreData {
       const parsed = JSON.parse(raw) as StoreData;
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
         let changed = false;
+        const seedById = new Map(SEED_PRODUCTS.map((p) => [p.id, p]));
         for (const prod of parsed.products) {
           const nextImages = prod.images.map(migrateImageUrl);
           if (nextImages.some((img, i) => img !== prod.images[i])) {
             prod.images = nextImages;
             changed = true;
+          }
+          const seed = seedById.get(prod.id);
+          if (seed) {
+            if (prod.priceCents !== seed.priceCents) {
+              prod.priceCents = seed.priceCents;
+              changed = true;
+            }
+            if ((prod.compareAtCents ?? null) !== (seed.compareAtCents ?? null)) {
+              prod.compareAtCents = seed.compareAtCents;
+              changed = true;
+            }
+            if (
+              prod.images.length !== seed.images.length ||
+              prod.images.some((img, idx) => img !== seed.images[idx])
+            ) {
+              prod.images = [...seed.images];
+              changed = true;
+            }
+          }
+        }
+        const seedCouponsByCode = new Map(SEED_COUPONS.map((c) => [c.code, c]));
+        for (const coupon of parsed.coupons || []) {
+          const seedCoupon = seedCouponsByCode.get(coupon.code);
+          if (seedCoupon) {
+            if (
+              coupon.minOrderCents !== seedCoupon.minOrderCents ||
+              coupon.discountValue !== seedCoupon.discountValue ||
+              coupon.description !== seedCoupon.description ||
+              (coupon.maxDiscountCents ?? null) !== (seedCoupon.maxDiscountCents ?? null)
+            ) {
+              coupon.minOrderCents = seedCoupon.minOrderCents;
+              coupon.discountValue = seedCoupon.discountValue;
+              coupon.description = seedCoupon.description;
+              coupon.maxDiscountCents = seedCoupon.maxDiscountCents;
+              changed = true;
+            }
           }
         }
         for (const ord of parsed.orders) {
