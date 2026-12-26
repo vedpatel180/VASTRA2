@@ -34,9 +34,28 @@ async function request<T>(
     headers.set('Content-Type', 'application/json');
   }
   const response = await fetch(url, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
+  const rawText = await response.text();
+  let data: Record<string, unknown> = {};
+  if (rawText) {
+    try {
+      const parsed: unknown = JSON.parse(rawText);
+      if (parsed && typeof parsed === 'object') {
+        data = parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Non-JSON response body (e.g. serverless crash or proxy error)
+    }
+  }
   if (!response.ok) {
-    throw new Error((data as { error?: string }).error || 'Request failed. Please try again.');
+    const serverError = typeof data.error === 'string' && data.error.trim() ? data.error.trim() : '';
+    if (serverError) {
+      throw new Error(serverError);
+    }
+    if (response.status >= 500) {
+      console.warn(`API ${response.status} on ${url}:`, rawText.slice(0, 200));
+      throw new Error(`The server is temporarily unavailable (${response.status}). Please try again shortly.`);
+    }
+    throw new Error(`Request failed (${response.status}). Please try again.`);
   }
   return data as T;
 }

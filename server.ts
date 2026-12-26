@@ -1675,5 +1675,16 @@ if (!process.env.VERCEL) {
   });
 }
 
+// Ensure API errors always return clean JSON instead of HTML stack traces
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+  if (res.headersSent) return;
+  console.error(`Unhandled server error on ${req.method} ${req.path}:`, err);
+  if (req.path.startsWith('/api')) {
+    res.status(500).json({ error: 'Server error while processing your request. Please try again.' });
+    return;
+  }
+  res.status(500).send('Internal Server Error');
+});
+
 export { app };
 export default app;

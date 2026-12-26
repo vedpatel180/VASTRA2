@@ -1,5 +1,5 @@
 import type { CartItem, Coupon, PricingSummary, Product } from '../types';
-import { CURRENCIES, type SupportedCurrency } from './i18n';
+import { CURRENCIES, type SupportedCurrency } from './i18n.ts';
 
 export const FREE_SHIPPING_THRESHOLD_CENTS = 35000; // $350.00
 export const STANDARD_SHIPPING_CENTS = 1800; // $18.00
