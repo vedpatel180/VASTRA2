@@ -2,6 +2,7 @@ import { LogOut, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { MobileOtpSignIn } from '../components/MobileOtpSignIn';
 import { OrderActionPanel } from '../components/OrderActionPanel';
+import { WardrobePanel } from '../components/WardrobePanel';
 import { api, setAuthToken } from '../lib/api';
 import { signInWithGoogleForIdToken } from '../lib/firebase';
 import { useLocale } from '../lib/locale-context';
@@ -15,6 +16,7 @@ interface AccountViewProps {
   onOrderUpdated?: (order: Order) => void;
   onLogout: () => void;
   onOpenWishlist: () => void;
+  onOpenWardrobe?: () => void;
 }
 
 export function AccountView({
@@ -25,6 +27,7 @@ export function AccountView({
   onOrderUpdated,
   onLogout,
   onOpenWishlist,
+  onOpenWardrobe,
 }: AccountViewProps) {
   const { money } = useLocale();
   const [authMode, setAuthMode] = useState<'login' | 'phone' | 'register'>('login');
@@ -35,7 +38,7 @@ export function AccountView({
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const [tab, setTab] = useState<'orders' | 'profile' | 'addresses'>('orders');
+  const [tab, setTab] = useState<'orders' | 'wardrobe' | 'profile' | 'addresses'>('orders');
   const [profName, setProfName] = useState(user?.fullName || '');
   const [profPhone, setProfPhone] = useState(user?.phone || '');
   const [notifOrders, setNotifOrders] = useState(user?.notificationOrders ?? true);
@@ -226,6 +229,18 @@ export function AccountView({
         >
           <span>Continue with Google</span>
         </button>
+
+        {onOpenWardrobe && (
+          <div className="mt-6 border-t border-[#262421] pt-5 text-center">
+            <button
+              type="button"
+              onClick={onOpenWardrobe}
+              className="text-xs text-[#C7A683] underline underline-offset-4 hover:text-[#F5F2EC]"
+            >
+              Open Wardrobe Auto-Tagging with guest consent
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -317,6 +332,7 @@ export function AccountView({
       <div className="mt-6 flex gap-6 border-b border-[#262421]">
         {[
           { id: 'orders', label: `Orders (${orders.length})` },
+          { id: 'wardrobe', label: 'My wardrobe' },
           { id: 'profile', label: 'Profile & preferences' },
           { id: 'addresses', label: `Addresses (${user.addresses.length})` },
         ].map((t) => (
@@ -367,6 +383,12 @@ export function AccountView({
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {tab === 'wardrobe' && (
+        <div className="mt-8">
+          <WardrobePanel userId={user.id} />
         </div>
       )}
 

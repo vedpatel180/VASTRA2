@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "ConnectionProbe": {
+      "title": "ConnectionProbe",
+      "description": "Read-only startup connectivity probe document.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional health marker."
+        }
+      }
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Trusted administrator membership record managed out-of-band.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Administrator role identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["role", "createdAt"]
+    },
+    "AiConsent": {
+      "title": "AiConsent",
+      "description": "Explicit user consent record captured before AI photo analysis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this consent record."
+        },
+        "purpose": {
+          "type": "string",
+          "enum": ["visual_search", "wardrobe_tag"],
+          "description": "Feature for which consent was explicitly granted."
+        },
+        "granted": {
+          "type": "boolean",
+          "description": "Must be true when persisted."
+        },
+        "policyVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Version label of the consent disclosure."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when consent was recorded."
+        }
+      },
+      "required": ["ownerId", "purpose", "granted", "policyVersion", "createdAt"]
+    },
+    "WardrobeItem": {
+      "title": "WardrobeItem",
+      "description": "User wardrobe garment metadata and AI-detected tags with user-correction support (no raw image blobs).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this wardrobe item."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Original sanitized filename label."
+        },
+        "detectedType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Immutable initial clothing type detected by Gemini."
+        },
+        "detectedColorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Immutable initial color name detected by Gemini."
+        },
+        "clothingType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Active clothing type label (may be corrected by user)."
+        },
+        "colorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Active color name (may be corrected by user)."
+        },
+        "colorHex": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "minLength": 7,
+          "maxLength": 7,
+          "description": "Normalized 6-digit hex color swatch."
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Garment pattern label."
+        },
+        "season": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Season suitability label."
+        },
+        "materialHint": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Visual weave/texture hint."
+        },
+        "styleNotes": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short silhouette/style note."
+        },
+        "userCorrected": {
+          "type": "boolean",
+          "description": "True once the owner saves manual tag edits."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "fileName",
+        "detectedType",
+        "detectedColorName",
+        "clothingType",
+        "colorName",
+        "colorHex",
+        "pattern",
+        "season",
+        "materialHint",
+        "styleNotes",
+        "userCorrected",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/test/connection": {
+      "schema": { "$ref": "#/entities/ConnectionProbe" },
+      "description": "Read-only startup connection probe."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Trusted admin allowlist documents; client writes denied."
+    },
+    "/users/{userId}/aiConsents/{consentId}": {
+      "schema": { "$ref": "#/entities/AiConsent" },
+      "description": "Owner-scoped explicit AI photo processing consents."
+    },
+    "/users/{userId}/wardrobeItems/{itemId}": {
+      "schema": { "$ref": "#/entities/WardrobeItem" },
+      "description": "Owner-scoped wardrobe auto-tag metadata and user corrections."
+    }
+  }
+}

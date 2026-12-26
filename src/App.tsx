@@ -1,6 +1,8 @@
 import { X } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { CartDrawer } from './components/CartDrawer';
+import { CatalogChatWidget } from './components/CatalogChatWidget';
+import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { SearchOverlay } from './components/SearchOverlay';
@@ -31,6 +33,7 @@ const ProductDetailView = lazy(() =>
   import('./views/ProductDetailView').then((m) => ({ default: m.ProductDetailView })),
 );
 const TrackOrderView = lazy(() => import('./views/TrackOrderView').then((m) => ({ default: m.TrackOrderView })));
+const WardrobeView = lazy(() => import('./views/WardrobeView').then((m) => ({ default: m.WardrobeView })));
 
 function RouteFallback() {
   return (
@@ -110,6 +113,7 @@ export default function App() {
     // Defer Firebase Analytics SDK until browser is idle so it never blocks first paint
     const timer = window.setTimeout(() => {
       void import('./lib/firebase').then((m) => m.initFirebaseAnalytics()).catch(() => undefined);
+      void import('./lib/firebaseAiDb').then((m) => m.testFirestoreConnection()).catch(() => undefined);
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [loadCatalog]);
@@ -299,6 +303,7 @@ export default function App() {
             </button>
           </div>
         ) : (
+          <FirestoreErrorBoundary>
           <Suspense fallback={<RouteFallback />}>
             {route === 'home' && (
               <HomeView
@@ -333,6 +338,7 @@ export default function App() {
                 reviews={reviews}
                 recentlyViewed={recentlyViewed}
                 isWishlisted={wishlist.includes(selectedProduct.id)}
+                userId={user?.id ?? null}
                 onBack={() => navigate('shop')}
                 onOpenProduct={openProduct}
                 onToggleWishlist={toggleWishlist}
@@ -370,6 +376,8 @@ export default function App() {
 
             {route === 'track-order' && <TrackOrderView />}
 
+            {route === 'wardrobe' && <WardrobeView userId={user?.id ?? null} />}
+
             {route === 'account' && (
               <AccountView
                 user={user}
@@ -381,6 +389,7 @@ export default function App() {
                 }
                 onLogout={handleLogout}
                 onOpenWishlist={() => navigate('wishlist')}
+                onOpenWardrobe={() => navigate('wardrobe')}
               />
             )}
 
@@ -398,6 +407,7 @@ export default function App() {
               'not-found',
             ].includes(route) && <InfoPagesView route={route} onNavigate={navigate} />}
           </Suspense>
+          </FirestoreErrorBoundary>
         )}
       </main>
 
@@ -406,6 +416,7 @@ export default function App() {
       <SearchOverlay
         open={searchOpen}
         products={products}
+        userId={user?.id ?? null}
         onClose={() => setSearchOpen(false)}
         onSelectProduct={openProduct}
         onSubmitQuery={(q) => {
@@ -427,6 +438,8 @@ export default function App() {
           navigate('checkout');
         }}
       />
+
+      <CatalogChatWidget products={products} onSelectProduct={openProduct} />
 
       {sizeGuideOpen && (
         <div

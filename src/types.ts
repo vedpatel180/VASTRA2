@@ -221,6 +221,7 @@ export type PageRoute =
   | 'sale'
   | 'product'
   | 'wishlist'
+  | 'wardrobe'
   | 'checkout'
   | 'order-confirmation'
   | 'track-order'

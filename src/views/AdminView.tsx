@@ -1,6 +1,7 @@
 import { LogOut, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AdminDescriptionDraftPanel } from '../components/AdminDescriptionDraftPanel';
 import { api, getAdminToken, setAdminToken } from '../lib/api';
 import { useLocale } from '../lib/locale-context';
 import type { AuditLog, Coupon, Order, Product, ReturnRequest, Review, SupportRequest, UserProfile } from '../types';
@@ -58,6 +59,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   const [pDesc, setPDesc] = useState('');
   const [pColor, setPColor] = useState('Charcoal');
   const [pImage, setPImage] = useState('/images/product_cashmere_overcoat_1798097181092.jpg');
+  const [editingDescProduct, setEditingDescProduct] = useState<Product | null>(null);
 
   // Create coupon form
   const [cCode, setCCode] = useState('');
@@ -353,12 +355,56 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
               <option value="/images/product_linen_blazer_1798097183077.jpg">Studio: Linen Blazer</option>
             </select>
             <textarea required minLength={10} rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Editorial description" className="w-full border border-[#262421] bg-[#0C0C0B] p-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]" />
+            <AdminDescriptionDraftPanel
+              title={pName}
+              gender={pGender}
+              category={pCategory}
+              collection={pCollection}
+              fabric={pFabric}
+              colorName={pColor}
+              approveLabel="Approve & apply to form"
+              onApprove={(draft) => {
+                setPDesc(draft.description);
+                setFeedback('Approved draft applied to the product form. Click "Publish piece" when ready.');
+              }}
+            />
             <button type="submit" className="h-10 w-full bg-[#F5F2EC] text-xs font-medium text-[#0C0C0B]">
               Publish piece
             </button>
           </form>
 
-          <div className="overflow-x-auto lg:col-span-8">
+          <div className="space-y-6 overflow-x-auto lg:col-span-8">
+            {editingDescProduct && (
+              <div className="border border-[#262421] bg-[#141413] p-5">
+                <p className="mb-3 text-xs text-[#A49E95]">
+                  Drafting new editorial copy for{' '}
+                  <strong className="font-medium text-[#F5F2EC]">{editingDescProduct.name}</strong> (
+                  <span className="font-mono text-[#C7A683]">{editingDescProduct.sku}</span>)
+                </p>
+                <AdminDescriptionDraftPanel
+                  title={editingDescProduct.name}
+                  gender={editingDescProduct.gender}
+                  category={editingDescProduct.category}
+                  collection={editingDescProduct.collection}
+                  fabric={editingDescProduct.fabric}
+                  colorName={editingDescProduct.variants[0]?.colorName}
+                  approveLabel="Approve & publish live"
+                  onCancel={() => setEditingDescProduct(null)}
+                  onApprove={async (draft) => {
+                    await api.adminUpdateProductDescription(editingDescProduct.id, {
+                      description: draft.description,
+                      fitNote: draft.fitNote || undefined,
+                      tags: draft.suggestedTags,
+                    });
+                    await loadOverview();
+                    onCatalogChanged();
+                    setFeedback(`Published approved description for ${editingDescProduct.name}.`);
+                    setEditingDescProduct(null);
+                  }}
+                />
+              </div>
+            )}
+
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[#262421] text-[#A49E95]">
@@ -366,7 +412,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                   <th className="py-3 pr-4 font-medium">SKU</th>
                   <th className="py-3 pr-4 font-medium">Price</th>
                   <th className="py-3 pr-4 font-medium">Stock adjustment</th>
-                  <th className="py-3 font-medium">Action</th>
+                  <th className="py-3 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#262421]">
@@ -395,18 +441,27 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
                       </div>
                     </td>
                     <td className="py-3">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await api.adminDeleteProduct(product.id);
-                          await loadOverview();
-                          onCatalogChanged();
-                        }}
-                        aria-label={`Archive ${product.name}`}
-                        className="p-1.5 text-[#A49E95] hover:text-[#E07A7A]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingDescProduct(product)}
+                          className="border border-[#262421] px-2 py-1 text-[11px] text-[#C7A683] hover:border-[#C7A683]"
+                        >
+                          Draft copy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await api.adminDeleteProduct(product.id);
+                            await loadOverview();
+                            onCatalogChanged();
+                          }}
+                          aria-label={`Archive ${product.name}`}
+                          className="p-1.5 text-[#A49E95] hover:text-[#E07A7A]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -233,6 +233,7 @@ export function Header({
                     { label: tr.heroSecondaryCta, route: 'new-arrivals' as PageRoute },
                     { label: 'Seasonal Archive', route: 'sale' as PageRoute },
                     { label: `Wishlist (${wishlistCount})`, route: 'wishlist' as PageRoute },
+                    { label: 'My Wardrobe', route: 'wardrobe' as PageRoute },
                     { label: 'Track Order', route: 'track-order' as PageRoute },
                     { label: 'Account', route: 'account' as PageRoute },
                     { label: 'Admin Console', route: 'admin' as PageRoute },

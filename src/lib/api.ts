@@ -222,6 +222,27 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ variantId, stock }),
     }, adminToken),
+  adminUpdateProductDescription: (
+    productId: string,
+    payload: { description: string; fitNote?: string; tags?: string[] },
+  ) =>
+    request<{ product: Product }>(`/api/admin/products/${encodeURIComponent(productId)}/description`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminGenerateDescription: (payload: {
+    name: string;
+    gender: 'women' | 'men' | 'unisex';
+    category: string;
+    collection: string;
+    fabric: string;
+    colorName?: string;
+    notes?: string;
+  }) =>
+    request<import('./aiGrounding').ProductDescriptionDraft>('/api/admin/ai-description', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, adminToken),
   adminDeleteProduct: (productId: string) =>
     request<{ ok: boolean }>(`/api/admin/products/${encodeURIComponent(productId)}`, {
       method: 'DELETE',

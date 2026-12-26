@@ -1,9 +1,16 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export const SUPABASE_PROJECT_ID = 'omefrdthxrywojqpuiom';
-const supabaseUrl =
+const rawSupabaseUrl =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ||
   `https://${SUPABASE_PROJECT_ID}.supabase.co`;
+const supabaseUrl = (() => {
+  try {
+    return new URL(rawSupabaseUrl).origin;
+  } catch {
+    return rawSupabaseUrl.replace(/\/(rest|functions)\/v\d+$/i, '').replace(/\/+$/, '');
+  }
+})();
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
 
 let browserClient: SupabaseClient | null = null;

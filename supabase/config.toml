@@ -1,0 +1,13 @@
+project_id = "omefrdthxrywojqpuiom"
+
+[functions.ai-visual-search]
+verify_jwt = false
+
+[functions.ai-wardrobe-tag]
+verify_jwt = false
+
+[functions.ai-review-summary]
+verify_jwt = false
+
+[functions.ai-product-description]
+verify_jwt = false

@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ved760320@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAiConsent(data, userId) {
+      return data.keys().hasAll(['ownerId', 'purpose', 'granted', 'policyVersion', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'purpose', 'granted', 'policyVersion', 'createdAt']) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId && data.ownerId == request.auth.uid &&
+        data.purpose is string && (data.purpose == 'visual_search' || data.purpose == 'wardrobe_tag') &&
+        data.granted is bool && data.granted == true &&
+        data.policyVersion is string && data.policyVersion.size() >= 1 && data.policyVersion.size() <= 24 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWardrobeItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'fileName', 'detectedType', 'detectedColorName',
+          'clothingType', 'colorName', 'colorHex', 'pattern', 'season',
+          'materialHint', 'styleNotes', 'userCorrected', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'fileName', 'detectedType', 'detectedColorName',
+          'clothingType', 'colorName', 'colorHex', 'pattern', 'season',
+          'materialHint', 'styleNotes', 'userCorrected', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120 &&
+        data.detectedType is string && data.detectedType.size() >= 1 && data.detectedType.size() <= 60 &&
+        data.detectedColorName is string && data.detectedColorName.size() >= 1 && data.detectedColorName.size() <= 40 &&
+        data.clothingType is string && data.clothingType.size() >= 1 && data.clothingType.size() <= 60 &&
+        data.colorName is string && data.colorName.size() >= 1 && data.colorName.size() <= 40 &&
+        data.colorHex is string && data.colorHex.size() == 7 && data.colorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+        data.pattern is string && data.pattern.size() >= 1 && data.pattern.size() <= 40 &&
+        data.season is string && data.season.size() >= 1 && data.season.size() <= 32 &&
+        data.materialHint is string && data.materialHint.size() <= 80 &&
+        data.styleNotes is string && data.styleNotes.size() <= 240 &&
+        data.userCorrected is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Startup connection probe (read-only)
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // Trusted admin records (client writes forbidden)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && ((isVerified() && request.auth.uid == adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // User-scoped AI photo consent records
+    match /users/{userId}/aiConsents/{consentId} {
+      allow get: if isValidId(userId) && isValidId(consentId) && (isOwner(userId) || isAdmin());
+      allow list: if isValidId(userId) && (
+        (isVerified() && resource.data.ownerId == request.auth.uid && request.auth.uid == userId) ||
+        isAdmin()
+      );
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(consentId) &&
+        isValidAiConsent(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isValidId(consentId) && (isOwner(userId) || isAdmin());
+    }
+
+    // User-scoped wardrobe metadata & corrections (no raw image blobs)
+    match /users/{userId}/wardrobeItems/{itemId} {
+      allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+      allow list: if isValidId(userId) && (
+        (isVerified() && resource.data.ownerId == request.auth.uid && request.auth.uid == userId) ||
+        isAdmin()
+      );
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(itemId) &&
+        isValidWardrobeItem(incoming(), userId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidId(itemId) &&
+        isValidWardrobeItem(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().detectedType == existing().detectedType &&
+            incoming().detectedColorName == existing().detectedColorName &&
+            incoming().materialHint == existing().materialHint &&
+            incoming().userCorrected == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clothingType', 'colorName', 'colorHex', 'pattern',
+              'season', 'styleNotes', 'userCorrected', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+    }
+  }
+}

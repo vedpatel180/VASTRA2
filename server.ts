@@ -22,6 +22,15 @@ import {
 } from './server/store.ts';
 import { isSmtpConfigured, sendOrderActionEmail, sendOrderConfirmationEmail } from './server/email.ts';
 import { firebaseAdminAuth } from './server/firebase-admin.ts';
+import {
+  AiBackendError,
+  runCatalogChatAi,
+  runProductDescriptionAi,
+  runReviewSummaryAi,
+  runVisualSearchAi,
+  runWardrobeTagAi,
+  sanitizeOwnerKey,
+} from './server/ai.ts';
 import { getSupabaseStatus, isSupabaseConfigured } from './server/supabase.ts';
 import {
   syncBackInStockToSupabase,
@@ -44,7 +53,15 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.set('etag', 'weak');
 app.use(compression({ threshold: 1024 }));
-app.use(express.json({ limit: '1mb' }));
+const defaultJsonParser = express.json({ limit: '1mb' });
+const aiPhotoJsonParser = express.json({ limit: '6mb' });
+app.use((req, res, next) => {
+  if (req.path === '/api/ai/visual-search' || req.path === '/api/ai/wardrobe-tag') {
+    aiPhotoJsonParser(req, res, next);
+    return;
+  }
+  defaultJsonParser(req, res, next);
+});
 
 // Security headers (iframe-safe for AI Studio preview: no X-Frame-Options: DENY)
 app.use((_req, res, next) => {
@@ -1031,6 +1048,220 @@ app.patch('/api/admin/products/:productId/stock', requireAdmin, (req, res) => {
   );
   saveStore(store);
   res.json({ product });
+});
+
+app.patch('/api/admin/products/:productId/description', requireAdmin, (req, res) => {
+  const parsed = z
+    .object({
+      description: z.string().trim().min(10).max(1200),
+      fitNote: z.string().trim().max(220).optional(),
+      tags: z.array(z.string().trim().min(1).max(32)).max(10).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please provide a valid editorial description (10–1200 characters).' });
+    return;
+  }
+  const store = loadStore();
+  const product = store.products.find((p) => p.id === req.params.productId);
+  if (!product) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+  product.description = parsed.data.description;
+  if (parsed.data.fitNote) {
+    product.fitNote = parsed.data.fitNote;
+  }
+  if (parsed.data.tags && parsed.data.tags.length > 0) {
+    product.tags = Array.from(new Set(parsed.data.tags.map((t) => t.toLowerCase())));
+  }
+  addAuditLog(
+    store,
+    'admin@vastra',
+    'Description Approved & Published',
+    'product',
+    product.sku,
+    `Updated editorial copy for ${product.name}`,
+  );
+  saveStore(store);
+  res.json({ product });
+});
+
+function resolveAiOwnerKey(req: Request): string {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = token ? verifySessionToken(token) : null;
+  if (session?.sub) {
+    return sanitizeOwnerKey(`u_${session.sub}`);
+  }
+  const guestHeader = typeof req.headers['x-vastra-guest-id'] === 'string' ? req.headers['x-vastra-guest-id'] : '';
+  const bodyGuest = typeof req.body?.guestSessionId === 'string' ? req.body.guestSessionId : '';
+  return sanitizeOwnerKey(guestHeader || bodyGuest || req.ip || 'guest');
+}
+
+app.post('/api/ai/visual-search', rateLimit(20, 60_000), async (req, res) => {
+  const parsed = z
+    .object({
+      imageBase64: z.string().min(32).max(6_000_000),
+      mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+      consentGranted: z.boolean(),
+      guestSessionId: z.string().max(96).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please upload a valid JPEG, PNG, or WebP photo (max 4 MB) and grant consent.' });
+    return;
+  }
+  try {
+    const store = loadStore();
+    const result = await runVisualSearchAi({
+      imageBase64: parsed.data.imageBase64,
+      mimeType: parsed.data.mimeType,
+      consentGranted: parsed.data.consentGranted,
+      ownerKey: resolveAiOwnerKey(req),
+      products: store.products,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AiBackendError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: 'Unable to complete visual search right now.' });
+  }
+});
+
+app.post('/api/ai/wardrobe-tag', rateLimit(20, 60_000), async (req, res) => {
+  const parsed = z
+    .object({
+      imageBase64: z.string().min(32).max(6_000_000),
+      mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+      consentGranted: z.boolean(),
+      guestSessionId: z.string().max(96).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please upload a valid JPEG, PNG, or WebP photo (max 4 MB) and grant consent.' });
+    return;
+  }
+  try {
+    const result = await runWardrobeTagAi({
+      imageBase64: parsed.data.imageBase64,
+      mimeType: parsed.data.mimeType,
+      consentGranted: parsed.data.consentGranted,
+      ownerKey: resolveAiOwnerKey(req),
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AiBackendError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: 'Unable to tag wardrobe photo right now.' });
+  }
+});
+
+app.post('/api/ai/review-summary', rateLimit(30, 60_000), async (req, res) => {
+  const parsed = z
+    .object({
+      productId: z.string().trim().min(1).max(120),
+      guestSessionId: z.string().max(96).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid product ID.' });
+    return;
+  }
+  try {
+    const store = loadStore();
+    const result = await runReviewSummaryAi({
+      productId: parsed.data.productId,
+      ownerKey: resolveAiOwnerKey(req),
+      reviews: store.reviews,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AiBackendError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: 'Unable to summarize reviews right now.' });
+  }
+});
+
+app.post('/api/ai/chat', rateLimit(30, 60_000), async (req, res) => {
+  const parsed = z
+    .object({
+      message: z.string().trim().min(1).max(800),
+      history: z
+        .array(
+          z.object({
+            role: z.enum(['user', 'assistant']),
+            text: z.string().max(800),
+          }),
+        )
+        .max(12)
+        .optional(),
+      guestSessionId: z.string().max(96).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please enter a short question (up to 800 characters).' });
+    return;
+  }
+  try {
+    const store = loadStore();
+    const result = await runCatalogChatAi({
+      message: parsed.data.message,
+      history: parsed.data.history ?? [],
+      ownerKey: resolveAiOwnerKey(req),
+      products: store.products,
+      reviews: store.reviews,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AiBackendError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: 'Unable to answer right now. Please try again shortly.' });
+  }
+});
+
+app.post('/api/admin/ai-description', requireAdmin, rateLimit(30, 60_000), async (req, res) => {
+  const parsed = z
+    .object({
+      name: z.string().trim().min(3).max(120),
+      gender: z.enum(['women', 'men', 'unisex']),
+      category: z.string().trim().min(2).max(60),
+      collection: z.string().trim().min(2).max(80),
+      fabric: z.string().trim().min(3).max(200),
+      colorName: z.string().trim().max(40).optional(),
+      notes: z.string().trim().max(400).optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Please enter name, category, collection, and fabric before drafting copy.' });
+    return;
+  }
+  try {
+    const result = await runProductDescriptionAi({
+      name: parsed.data.name,
+      gender: parsed.data.gender,
+      category: parsed.data.category,
+      collection: parsed.data.collection,
+      fabric: parsed.data.fabric,
+      colorName: parsed.data.colorName,
+      notes: parsed.data.notes,
+      ownerKey: 'admin_vastra',
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AiBackendError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: 'Unable to generate description draft right now.' });
+  }
 });
 
 app.delete('/api/admin/products/:productId', requireAdmin, (req, res) => {
