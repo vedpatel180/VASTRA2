@@ -9,8 +9,16 @@ export function getSupabaseUrl(): string {
   return process.env.SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
 }
 
+function getValidServiceKey(): string | null {
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+  if (!serviceKey || /^MY_/i.test(serviceKey) || /^your[-_]/i.test(serviceKey) || serviceKey.length < 20) {
+    return null;
+  }
+  return serviceKey;
+}
+
 export function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  return getValidServiceKey() !== null;
 }
 
 export function getSupabaseStatus() {
@@ -23,7 +31,7 @@ export function getSupabaseStatus() {
 }
 
 export function getSupabaseAdmin(): SupabaseClient | null {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceKey = getValidServiceKey();
   if (!serviceKey) return null;
   if (!client) {
     client = createClient(getSupabaseUrl(), serviceKey, {

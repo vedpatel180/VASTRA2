@@ -1,10 +1,56 @@
 import type { Coupon, Order, Product, Review, SupportRequest } from '../src/types.ts';
 import { getSupabaseAdmin } from './supabase.ts';
 
+export function describeSupabaseError(err: unknown): { code: string; message: string } {
+  if (err && typeof err === 'object') {
+    const e = err as { code?: unknown; message?: unknown; details?: unknown };
+    const code = typeof e.code === 'string' && e.code ? e.code : 'SUPABASE_ERR';
+    const message =
+      typeof e.message === 'string' && e.message
+        ? e.message
+        : typeof e.details === 'string' && e.details
+          ? e.details
+          : 'Unexpected Supabase response';
+    return { code, message };
+  }
+  return {
+    code: 'SUPABASE_ERR',
+    message: err instanceof Error ? err.message : String(err),
+  };
+}
+
+function productToRow(p: Product) {
+  return {
+    id: p.id,
+    slug: p.slug,
+    sku: p.sku,
+    name: p.name,
+    gender: p.gender,
+    category: p.category,
+    collection: p.collection,
+    price_cents: p.priceCents,
+    compare_at_cents: p.compareAtCents ?? null,
+    currency: 'USD',
+    description: p.description,
+    fabric: p.fabric,
+    care: p.care,
+    origin: p.origin,
+    fit_note: p.fitNote,
+    images: p.images,
+    object_position: p.objectPosition ?? '50% 18%',
+    tags: p.tags,
+    is_new: Boolean(p.isNew),
+    is_trending: Boolean(p.isTrending),
+    is_featured: Boolean(p.isFeatured),
+    is_sale: Boolean(p.isSale),
+    active: p.active,
+  };
+}
+
 /**
  * Best-effort synchronization helpers writing to the live Supabase PostgreSQL database
  * whenever SUPABASE_SERVICE_ROLE_KEY is configured in environment secrets.
- * Errors are logged server-side and never leak credentials or raw DB details to clients.
+ * Errors are logged as non-fatal server warnings so local store persistence remains authoritative.
  */
 export async function syncCatalogToSupabase(
   products: Product[],
@@ -18,31 +64,7 @@ export async function syncCatalogToSupabase(
 
   try {
     if (products.length > 0) {
-      const productRows = products.map((p) => ({
-        id: p.id,
-        slug: p.slug,
-        sku: p.sku,
-        name: p.name,
-        gender: p.gender,
-        category: p.category,
-        collection: p.collection,
-        price_cents: p.priceCents,
-        compare_at_cents: p.compareAtCents ?? null,
-        currency: 'USD',
-        description: p.description,
-        fabric: p.fabric,
-        care: p.care,
-        origin: p.origin,
-        fit_note: p.fitNote,
-        images: p.images,
-        object_position: p.objectPosition ?? '50% 18%',
-        tags: p.tags,
-        is_new: Boolean(p.isNew),
-        is_trending: Boolean(p.isTrending),
-        is_featured: Boolean(p.isFeatured),
-        is_sale: Boolean(p.isSale),
-        active: p.active,
-      }));
+      const productRows = products.map(productToRow);
       const { error: prodErr } = await sb.from('products').upsert(productRows, { onConflict: 'id' });
       if (prodErr) throw prodErr;
 
@@ -90,13 +112,14 @@ export async function syncCatalogToSupabase(
       }));
       const { error: revErr } = await sb.from('reviews').insert(reviewRows);
       if (revErr && revErr.code !== '23505') {
-        console.error('Supabase review seed notice:', revErr.message);
+        console.warn(`[vastra:supabase] Review seed skipped (${revErr.code}): ${revErr.message}`);
       }
     }
 
     return { synced: true, products: products.length, coupons: coupons.length, reviews: reviews.length };
   } catch (err) {
-    console.error('Supabase catalog sync failed:', err);
+    const info = describeSupabaseError(err);
+    console.warn(`[vastra:supabase] Catalog sync skipped (${info.code}): ${info.message}`);
     return {
       synced: false,
       products: 0,
@@ -107,13 +130,38 @@ export async function syncCatalogToSupabase(
   }
 }
 
-export async function syncOrderToSupabase(order: Order): Promise<void> {
+export async function syncOrderToSupabase(order: Order, catalogProducts: Product[] = []): Promise<void> {
   const sb = getSupabaseAdmin();
   if (!sb) return;
   try {
+    // Ensure referenced products exist in Supabase before inserting order_items (avoids FK 23503 error)
+    const referencedIds = Array.from(new Set(order.items.map((i) => i.productId)));
+    const referencedProducts = referencedIds
+      .map((id) => catalogProducts.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p));
+
+    if (referencedProducts.length > 0) {
+      const { error: prodErr } = await sb
+        .from('products')
+        .upsert(referencedProducts.map(productToRow), { onConflict: 'id' });
+      if (prodErr) throw prodErr;
+    }
+
+    // Reuse existing order ID if order_number already synced earlier (avoids unique order_number 23505 collision)
+    let targetOrderId = order.id;
+    const { data: existingOrder, error: lookupErr } = await sb
+      .from('orders')
+      .select('id')
+      .eq('order_number', order.orderNumber)
+      .maybeSingle();
+    if (lookupErr) throw lookupErr;
+    if (existingOrder?.id) {
+      targetOrderId = existingOrder.id;
+    }
+
     const { error: orderErr } = await sb.from('orders').upsert(
       {
-        id: order.id,
+        id: targetOrderId,
         order_number: order.orderNumber,
         idempotency_key: order.idempotencyKey ?? null,
         customer_email: order.customerEmail,
@@ -135,7 +183,7 @@ export async function syncOrderToSupabase(order: Order): Promise<void> {
     if (orderErr) throw orderErr;
 
     const itemRows = order.items.map((item) => ({
-      order_id: order.id,
+      order_id: targetOrderId,
       product_id: item.productId,
       variant_id: item.variantId,
       product_name: item.productName,
@@ -146,10 +194,14 @@ export async function syncOrderToSupabase(order: Order): Promise<void> {
       quantity: item.quantity,
     }));
     if (itemRows.length > 0) {
-      await sb.from('order_items').insert(itemRows);
+      const { error: delErr } = await sb.from('order_items').delete().eq('order_id', targetOrderId);
+      if (delErr) throw delErr;
+      const { error: itemsErr } = await sb.from('order_items').insert(itemRows);
+      if (itemsErr) throw itemsErr;
     }
   } catch (err) {
-    console.error('Supabase order sync failed:', err);
+    const info = describeSupabaseError(err);
+    console.warn(`[vastra:supabase] Order sync skipped (${info.code}): ${info.message}`);
   }
 }
 
@@ -157,9 +209,11 @@ export async function syncNewsletterToSupabase(email: string): Promise<void> {
   const sb = getSupabaseAdmin();
   if (!sb) return;
   try {
-    await sb.from('newsletter_subscribers').upsert({ email }, { onConflict: 'email' });
+    const { error } = await sb.from('newsletter_subscribers').upsert({ email }, { onConflict: 'email' });
+    if (error) throw error;
   } catch (err) {
-    console.error('Supabase newsletter sync failed:', err);
+    const info = describeSupabaseError(err);
+    console.warn(`[vastra:supabase] Newsletter sync skipped (${info.code}): ${info.message}`);
   }
 }
 
@@ -167,15 +221,17 @@ export async function syncSupportToSupabase(ticket: SupportRequest): Promise<voi
   const sb = getSupabaseAdmin();
   if (!sb) return;
   try {
-    await sb.from('support_requests').insert({
+    const { error } = await sb.from('support_requests').insert({
       name: ticket.name,
       email: ticket.email,
       subject: ticket.subject,
       message: ticket.message,
       status: ticket.status,
     });
+    if (error) throw error;
   } catch (err) {
-    console.error('Supabase support sync failed:', err);
+    const info = describeSupabaseError(err);
+    console.warn(`[vastra:supabase] Support sync skipped (${info.code}): ${info.message}`);
   }
 }
 
@@ -183,7 +239,7 @@ export async function syncReviewToSupabase(review: Review): Promise<void> {
   const sb = getSupabaseAdmin();
   if (!sb) return;
   try {
-    await sb.from('reviews').insert({
+    const { error } = await sb.from('reviews').insert({
       product_id: review.productId,
       author_name: review.authorName,
       rating: review.rating,
@@ -192,8 +248,10 @@ export async function syncReviewToSupabase(review: Review): Promise<void> {
       status: review.status,
       verified_purchase: review.verifiedPurchase,
     });
+    if (error) throw error;
   } catch (err) {
-    console.error('Supabase review sync failed:', err);
+    const info = describeSupabaseError(err);
+    console.warn(`[vastra:supabase] Review sync skipped (${info.code}): ${info.message}`);
   }
 }
 
@@ -201,11 +259,13 @@ export async function syncBackInStockToSupabase(productId: string, variantId: st
   const sb = getSupabaseAdmin();
   if (!sb) return;
   try {
-    await sb.from('back_in_stock').upsert(
+    const { error } = await sb.from('back_in_stock').upsert(
       { product_id: productId, variant_id: variantId, email },
       { onConflict: 'variant_id,email' },
     );
+    if (error) throw error;
   } catch (err) {
-    console.error('Supabase back-in-stock sync failed:', err);
+    const info = describeSupabaseError(err);
+    console.warn(`[vastra:supabase] Back-in-stock sync skipped (${info.code}): ${info.message}`);
   }
 }

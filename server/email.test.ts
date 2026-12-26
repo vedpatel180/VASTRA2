@@ -51,8 +51,16 @@ test('resolveFromAddress replaces .example placeholders when SMTP_USER is an ema
   );
 });
 
-test('resolveSmtpConfig returns null when required secrets are missing', () => {
+test('resolveSmtpConfig returns null when required secrets are missing or placeholders', () => {
   assert.equal(resolveSmtpConfig({} as NodeJS.ProcessEnv), null);
+  assert.equal(
+    resolveSmtpConfig({
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_USER: 'MY_EMAIL',
+      SMTP_PASS: 'MY_APP_PASS',
+    } as NodeJS.ProcessEnv),
+    null,
+  );
   assert.equal(
     resolveSmtpConfig({
       SMTP_HOST: 'smtp.gmail.com',
@@ -69,6 +77,14 @@ test('classifySmtpError categorizes EAUTH, 550, DNS, and timeout cleanly', () =>
   assert.equal(gmailAuth.code, 'EAUTH');
   assert.ok(gmailAuth.hint.includes('App Password'));
   assert.equal(gmailAuth.retryableTransport, false);
+
+  const shortPassAuth = classifySmtpError(
+    { code: 'EAUTH', responseCode: 535 },
+    'smtp.gmail.com',
+    { user: 'store@gmail.com', pass: 'short10ch' },
+  );
+  assert.ok(shortPassAuth.hint.includes('9 characters'));
+  assert.ok(shortPassAuth.hint.includes('16-letter'));
 
   const senderErr = classifySmtpError({ responseCode: 550 }, 'smtp.resend.com');
   assert.equal(senderErr.code, 'SENDER_REJECTED');

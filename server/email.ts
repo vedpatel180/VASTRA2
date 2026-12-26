@@ -116,12 +116,16 @@ export function resolveFromAddress(rawFrom: string | undefined, smtpUser: string
   return userLooksLikeEmail ? `VASTRA <${smtpUser}>` : smtpUser;
 }
 
+function isPlaceholderSecret(val: string): boolean {
+  return !val || /^MY_/i.test(val) || /^<.+>$/.test(val) || /^your[-_]/i.test(val);
+}
+
 export function resolveSmtpConfig(env: NodeJS.ProcessEnv = process.env): NormalizedSmtpConfig | null {
   const rawHost = stripSurroundingQuotes(env.SMTP_HOST);
   const user = stripSurroundingQuotes(env.SMTP_USER);
   const rawPass = stripSurroundingQuotes(env.SMTP_PASS);
 
-  if (!rawHost || !user || !rawPass) {
+  if (isPlaceholderSecret(rawHost) || isPlaceholderSecret(user) || isPlaceholderSecret(rawPass)) {
     return null;
   }
 
@@ -139,7 +143,11 @@ export function isSmtpConfigured(env: NodeJS.ProcessEnv = process.env): boolean 
   return resolveSmtpConfig(env) !== null;
 }
 
-export function classifySmtpError(err: unknown, host: string): ClassifiedSmtpError {
+export function classifySmtpError(
+  err: unknown,
+  host: string,
+  config?: Pick<NormalizedSmtpConfig, 'user' | 'pass'>,
+): ClassifiedSmtpError {
   const e = err as { code?: unknown; responseCode?: unknown; message?: unknown } | null;
   const rawCode = typeof e?.code === 'string' ? e.code.toUpperCase() : '';
   const responseCode = typeof e?.responseCode === 'number' ? e.responseCode : 0;
@@ -156,11 +164,21 @@ export function classifySmtpError(err: unknown, host: string): ClassifiedSmtpErr
     lowerMsg.includes('authentication failed')
   ) {
     const isGmail = host.toLowerCase().includes('gmail');
+    let hint = 'SMTP authentication was rejected (535). Verify SMTP_USER and SMTP_PASS in Secrets.';
+    if (isGmail) {
+      const looksLikeAppPass = config ? /^[a-z]{16}$/i.test(config.pass) : false;
+      if (config && !looksLikeAppPass) {
+        hint = `Gmail rejected the login because SMTP_PASS is ${config.pass.length} characters instead of a 16-letter Google App Password. Generate an App Password on ${config.user} (with 2-Step Verification enabled) and save it in Secrets.`;
+      } else if (config) {
+        hint = `Gmail rejected the 16-letter App Password for ${config.user} (${responseCode || 'EAUTH'}). Confirm the App Password was created while signed into ${config.user} and has not been revoked.`;
+      } else {
+        hint =
+          'Gmail rejected the SMTP login (535). Use your full Gmail address as SMTP_USER and a 16-character Google App Password (with 2-Step Verification enabled) in SMTP_PASS.';
+      }
+    }
     return {
       code: 'EAUTH',
-      hint: isGmail
-        ? 'Gmail rejected the SMTP login (535). Use your full Gmail address as SMTP_USER and a 16-character Google App Password (with 2-Step Verification enabled) in SMTP_PASS.'
-        : 'SMTP authentication was rejected (535). Verify SMTP_USER and SMTP_PASS in Secrets.',
+      hint,
       retryableTransport: false,
     };
   }
@@ -225,9 +243,12 @@ async function sendViaSmtpWithFallback(
       port,
       secure,
       requireTLS: port === 587,
-      connectionTimeout: 8_000,
-      greetingTimeout: 8_000,
-      socketTimeout: 12_000,
+      tls: {
+        servername: config.host,
+      },
+      connectionTimeout: 5_000,
+      greetingTimeout: 5_000,
+      socketTimeout: 10_000,
       auth: {
         user: config.user,
         pass: config.pass,
@@ -378,14 +399,8 @@ export async function sendOrderConfirmationEmail(
       note: `Order confirmation email sent to ${recipientEmail}.`,
     };
   } catch (err) {
-    const classified = classifySmtpError(err, config.host);
-    const e = err as { code?: unknown; responseCode?: unknown; command?: unknown } | null;
-    console.error('SMTP order email dispatch failed:', {
-      classified: classified.code,
-      code: e?.code,
-      responseCode: e?.responseCode,
-      command: e?.command,
-    });
+    const classified = classifySmtpError(err, config.host, config);
+    console.warn(`[vastra:email] Order confirmation fallback (${classified.code}): ${classified.hint}`);
     return {
       sent: false,
       mode: 'preview_only',
@@ -478,14 +493,8 @@ export async function sendOrderActionEmail(
       note: `Update email sent to ${recipientEmail}.`,
     };
   } catch (err) {
-    const classified = classifySmtpError(err, config.host);
-    const e = err as { code?: unknown; responseCode?: unknown; command?: unknown } | null;
-    console.error('SMTP order action email dispatch failed:', {
-      classified: classified.code,
-      code: e?.code,
-      responseCode: e?.responseCode,
-      command: e?.command,
-    });
+    const classified = classifySmtpError(err, config.host, config);
+    console.warn(`[vastra:email] Order action fallback (${classified.code}): ${classified.hint}`);
     return {
       sent: false,
       mode: 'preview_only',

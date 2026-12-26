@@ -1,7 +1,10 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import path from 'node:path';
+
+dns.setDefaultResultOrder('ipv4first');
 import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -401,7 +404,7 @@ app.post('/api/orders', rateLimit(20, 60_000), async (req: AuthedRequest, res) =
   );
 
   saveStore(store);
-  void syncOrderToSupabase(order);
+  void syncOrderToSupabase(order, store.products);
 
   res.status(201).json({
     order,
