@@ -1,14 +1,19 @@
 import { Download, FileText, LogOut, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
 import { MobileOtpSignIn } from '../components/MobileOtpSignIn';
 import { OrderActionPanel } from '../components/OrderActionPanel';
 import { OrderReceiptModal } from '../components/OrderReceiptModal';
-import { WardrobePanel } from '../components/WardrobePanel';
 import { api, setAuthToken } from '../lib/api';
-import { signInWithGoogleForIdToken } from '../lib/firebase';
+import { formatGoogleAuthError } from '../lib/authHelpers';
+import { isInsideIframe, signInWithGoogleForIdToken } from '../lib/firebase';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { useLocale } from '../lib/locale-context';
 import { downloadOrderReceiptWithSaveDialog } from '../lib/receipt';
 import type { Order, UserProfile } from '../types';
+
+const WardrobePanel = lazyWithRetry(() =>
+  import('../components/WardrobePanel').then((m) => ({ default: m.WardrobePanel })),
+);
 
 interface AccountViewProps {
   user: UserProfile | null;
@@ -38,6 +43,7 @@ export function AccountView({
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [authError, setAuthError] = useState('');
+  const [googleError, setGoogleError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [tab, setTab] = useState<'orders' | 'wardrobe' | 'profile' | 'addresses'>('orders');
@@ -90,25 +96,24 @@ export function AccountView({
 
     const handleGoogleSignIn = async () => {
       setAuthError('');
+      setGoogleError('');
       setSubmitting(true);
+      let redirecting = false;
       try {
         const idToken = await signInWithGoogleForIdToken();
+        if (!idToken) {
+          redirecting = true;
+          return;
+        }
         const res = await api.loginWithFirebaseIdToken(idToken);
         setAuthToken(res.token);
         onAuthenticated(res.user, res.token);
         setProfName(res.user.fullName);
         setProfPhone(res.user.phone);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-        if (msg.includes('unauthorized-domain')) {
-          setAuthError('Add this domain in Firebase Console → Authentication → Settings → Authorized domains.');
-        } else if (msg.includes('operation-not-allowed')) {
-          setAuthError('Enable Google Sign-In in Firebase Console → Authentication → Sign-in method.');
-        } else {
-          setAuthError(msg);
-        }
+        setGoogleError(formatGoogleAuthError(err, isInsideIframe()));
       } finally {
-        setSubmitting(false);
+        if (!redirecting) setSubmitting(false);
       }
     };
 
@@ -224,13 +229,19 @@ export function AccountView({
           <span className="h-px flex-1 bg-[#262421]" />
         </div>
 
+        {googleError && (
+          <p role="alert" className="mb-3 text-xs leading-relaxed text-[#E07A7A]">
+            {googleError}
+          </p>
+        )}
+
         <button
           type="button"
           disabled={submitting}
           onClick={() => void handleGoogleSignIn()}
           className="flex h-12 w-full items-center justify-center gap-2 border border-[#F5F2EC]/70 bg-[#141413] text-xs font-medium tracking-[0.06em] text-[#F5F2EC] transition-colors hover:border-[#C7A683] hover:bg-[#1C1B19] disabled:opacity-50"
         >
-          <span>Continue with Google</span>
+          <span>{submitting ? 'Connecting to Google...' : 'Continue with Google'}</span>
         </button>
 
         {onOpenWardrobe && (
@@ -419,7 +430,15 @@ export function AccountView({
 
       {tab === 'wardrobe' && (
         <div className="mt-8">
-          <WardrobePanel userId={user.id} />
+          <Suspense
+            fallback={
+              <div className="py-12 text-center text-xs tracking-[0.08em] text-[#A49E95]">
+                Loading wardrobe...
+              </div>
+            }
+          >
+            <WardrobePanel userId={user.id} />
+          </Suspense>
         </div>
       )}
 

@@ -1,11 +1,14 @@
 import { MessageSquare, X } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { CookieConsent } from './components/CookieConsent';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { api, setAuthToken } from './lib/api';
+import { formatGoogleAuthError } from './lib/authHelpers';
 import { calculateOrderTotals } from './lib/commerce';
+import { consumeGoogleRedirectIdToken, isInsideIframe } from './lib/firebase';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import {
   buildAcceptAllConsent,
   buildEssentialOnlyConsent,
@@ -25,24 +28,24 @@ import type {
   Review,
   UserProfile,
 } from './types';
+import { AccountView } from './views/AccountView';
 import { HomeView } from './views/HomeView';
 
-const AccountView = lazy(() => import('./views/AccountView').then((m) => ({ default: m.AccountView })));
-const AdminView = lazy(() => import('./views/AdminView').then((m) => ({ default: m.AdminView })));
-const CatalogView = lazy(() => import('./views/CatalogView').then((m) => ({ default: m.CatalogView })));
-const CheckoutView = lazy(() => import('./views/CheckoutView').then((m) => ({ default: m.CheckoutView })));
-const OrderConfirmationView = lazy(() =>
+const AdminView = lazyWithRetry(() => import('./views/AdminView').then((m) => ({ default: m.AdminView })));
+const CatalogView = lazyWithRetry(() => import('./views/CatalogView').then((m) => ({ default: m.CatalogView })));
+const CheckoutView = lazyWithRetry(() => import('./views/CheckoutView').then((m) => ({ default: m.CheckoutView })));
+const OrderConfirmationView = lazyWithRetry(() =>
   import('./views/CheckoutView').then((m) => ({ default: m.OrderConfirmationView })),
 );
-const InfoPagesView = lazy(() => import('./views/InfoPagesView').then((m) => ({ default: m.InfoPagesView })));
-const ProductDetailView = lazy(() =>
+const InfoPagesView = lazyWithRetry(() => import('./views/InfoPagesView').then((m) => ({ default: m.InfoPagesView })));
+const ProductDetailView = lazyWithRetry(() =>
   import('./views/ProductDetailView').then((m) => ({ default: m.ProductDetailView })),
 );
-const TrackOrderView = lazy(() => import('./views/TrackOrderView').then((m) => ({ default: m.TrackOrderView })));
-const WardrobeView = lazy(() => import('./views/WardrobeView').then((m) => ({ default: m.WardrobeView })));
-const CartDrawer = lazy(() => import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })));
-const SearchOverlay = lazy(() => import('./components/SearchOverlay').then((m) => ({ default: m.SearchOverlay })));
-const CatalogChatWidget = lazy(() => import('./components/CatalogChatWidget').then((m) => ({ default: m.CatalogChatWidget })));
+const TrackOrderView = lazyWithRetry(() => import('./views/TrackOrderView').then((m) => ({ default: m.TrackOrderView })));
+const WardrobeView = lazyWithRetry(() => import('./views/WardrobeView').then((m) => ({ default: m.WardrobeView })));
+const CartDrawer = lazyWithRetry(() => import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })));
+const SearchOverlay = lazyWithRetry(() => import('./components/SearchOverlay').then((m) => ({ default: m.SearchOverlay })));
+const CatalogChatWidget = lazyWithRetry(() => import('./components/CatalogChatWidget').then((m) => ({ default: m.CatalogChatWidget })));
 
 function RouteFallback() {
   return (
@@ -134,6 +137,35 @@ export default function App() {
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [loadCatalog]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const idToken = await consumeGoogleRedirectIdToken();
+        if (!idToken || !active) return;
+        const res = await api.loginWithFirebaseIdToken(idToken);
+        if (!active) return;
+        setAuthToken(res.token);
+        setUser(res.user);
+        setRoute('account');
+        try {
+          const me = await api.getMe();
+          if (active) setUserOrders(me.orders);
+        } catch {
+          // ignore transient orders fetch error
+        }
+        showToast('Signed in with Google.');
+      } catch (err) {
+        if (!active) return;
+        setRoute('account');
+        showToast(formatGoogleAuthError(err, isInsideIframe()));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
 
   useEffect(() => {
     if (!cookieConsent?.analytics) return;

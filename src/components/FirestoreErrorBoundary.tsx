@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { isChunkLoadError } from '../lib/lazyWithRetry';
 
 interface Props {
   children: ReactNode;
@@ -6,13 +7,21 @@ interface Props {
 
 interface State {
   hasError: boolean;
+  isChunkError: boolean;
   message: string;
 }
 
 export class FirestoreErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false, message: '' };
+  state: State = { hasError: false, isChunkError: false, message: '' };
 
   static getDerivedStateFromError(error: Error): State {
+    if (isChunkLoadError(error)) {
+      return {
+        hasError: true,
+        isChunkError: true,
+        message: 'A new version of VASTRA is available or a page module failed to download. Reload to continue.',
+      };
+    }
     let friendly = 'Something went wrong while loading this section.';
     try {
       const parsed = JSON.parse(error.message) as { error?: string; operationType?: string };
@@ -22,7 +31,7 @@ export class FirestoreErrorBoundary extends Component<Props, State> {
     } catch {
       if (error.message) friendly = error.message;
     }
-    return { hasError: true, message: friendly };
+    return { hasError: true, isChunkError: false, message: friendly };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -37,10 +46,16 @@ export class FirestoreErrorBoundary extends Component<Props, State> {
           <p className="mt-2 leading-relaxed">{this.state.message}</p>
           <button
             type="button"
-            onClick={() => this.setState({ hasError: false, message: '' })}
+            onClick={() => {
+              if (this.state.isChunkError) {
+                window.location.reload();
+                return;
+              }
+              this.setState({ hasError: false, isChunkError: false, message: '' });
+            }}
             className="mt-4 border border-[#F2B8B8]/40 px-4 py-2 text-[11px] text-[#F5F2EC] hover:border-[#F5F2EC]"
           >
-            Try again
+            {this.state.isChunkError ? 'Reload page' : 'Try again'}
           </button>
         </div>
       );

@@ -2,13 +2,16 @@ import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   RecaptchaVerifier,
   signInWithPhoneNumber,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type ConfirmationResult,
 } from 'firebase/auth';
+import { getFirebaseAuthErrorCode, shouldFallbackToRedirect } from './authHelpers';
 
 const firebaseConfig = {
   apiKey: (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined)?.trim() || 'AIzaSyA-TZaSPZdCRYDSV9UdbhyxiI2WX6FHax4',
@@ -23,6 +26,7 @@ const firebaseConfig = {
 export const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const firebaseAuth = getAuth(firebaseApp);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export function applyFirebaseAuthLanguage(languageCode?: string | null): void {
   const trimmed = languageCode?.trim();
@@ -54,9 +58,67 @@ export async function initFirebaseAnalytics(): Promise<Analytics | null> {
   return analyticsInstance;
 }
 
-export async function signInWithGoogleForIdToken(): Promise<string> {
-  const credential = await signInWithPopup(firebaseAuth, googleProvider);
-  return credential.user.getIdToken();
+const GOOGLE_REDIRECT_FLAG = 'vastra_google_redirect_pending';
+
+export function isInsideIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export function hasPendingGoogleRedirect(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(GOOGLE_REDIRECT_FLAG) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Attempts popup-based Google Sign-In first (preferred for embedded previews).
+ * On standalone deployments (e.g. Vercel), automatically falls back to
+ * redirect-based Google Sign-In if the browser blocks popups.
+ * Returns null when a redirect navigation has been initiated.
+ */
+export async function signInWithGoogleForIdToken(): Promise<string | null> {
+  try {
+    const credential = await signInWithPopup(firebaseAuth, googleProvider);
+    return credential.user.getIdToken();
+  } catch (err) {
+    const code = getFirebaseAuthErrorCode(err);
+    if (shouldFallbackToRedirect(code, isInsideIframe())) {
+      try {
+        window.sessionStorage.setItem(GOOGLE_REDIRECT_FLAG, '1');
+      } catch {
+        // ignore storage errors
+      }
+      await signInWithRedirect(firebaseAuth, googleProvider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+let pendingRedirectPromise: Promise<string | null> | null = null;
+
+export function consumeGoogleRedirectIdToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (pendingRedirectPromise) return pendingRedirectPromise;
+  if (!hasPendingGoogleRedirect()) return Promise.resolve(null);
+  try {
+    window.sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
+  } catch {
+    // ignore storage errors
+  }
+  pendingRedirectPromise = getRedirectResult(firebaseAuth).then((result) => {
+    if (!result?.user) return null;
+    return result.user.getIdToken();
+  });
+  return pendingRedirectPromise;
 }
 
 let recaptchaWrapperEl: HTMLDivElement | null = null;
