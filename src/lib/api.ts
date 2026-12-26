@@ -92,6 +92,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ orderNumber, email, requestType, reason }),
     }),
+  resendOrderEmail: (orderNumber: string, email: string) =>
+    request<{ emailDelivery: EmailDeliveryInfo }>('/api/orders/resend-email', {
+      method: 'POST',
+      body: JSON.stringify({ orderNumber, email }),
+    }),
   submitReview: (productId: string, payload: { authorName: string; rating: number; title: string; body: string }) =>
     request<{ review: Review }>(`/api/products/${encodeURIComponent(productId)}/reviews`, {
       method: 'POST',

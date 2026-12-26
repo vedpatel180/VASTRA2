@@ -1,10 +1,12 @@
-import { Check, Lock, Mail } from 'lucide-react';
+import { Check, Download, FileText, Lock, Mail, RefreshCw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { OrderActionPanel } from '../components/OrderActionPanel';
+import { OrderReceiptModal } from '../components/OrderReceiptModal';
 import { ProductImage } from '../components/ProductImage';
 import { api } from '../lib/api';
 import { CURRENCY_LIST, type SupportedCurrency } from '../lib/i18n';
 import { useLocale } from '../lib/locale-context';
+import { downloadOrderReceiptWithSaveDialog } from '../lib/receipt';
 import type { EmailDeliveryInfo, HydratedCartItem, Order, PaymentMethod, PricingSummary, UserProfile } from '../types';
 
 interface CheckoutViewProps {
@@ -368,8 +370,50 @@ export function OrderConfirmationView({
   onContinue: () => void;
   onTrack: () => void;
 }) {
-  const { money } = useLocale();
-  const [showReceipt, setShowReceipt] = useState(false);
+  const { currency, money } = useLocale();
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadNote, setDownloadNote] = useState('');
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [liveEmailDelivery, setLiveEmailDelivery] = useState<EmailDeliveryInfo | null | undefined>(emailDelivery);
+  const [resendError, setResendError] = useState('');
+
+  const activeEmailDelivery = liveEmailDelivery ?? emailDelivery;
+
+  const handleDownloadReceipt = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadNote('');
+    try {
+      const result = await downloadOrderReceiptWithSaveDialog(order, currency);
+      if (result.status === 'saved_with_picker') {
+        setDownloadNote(`Receipt saved as ${result.fileName} to your chosen folder.`);
+      } else if (result.status === 'downloaded') {
+        setDownloadNote(
+          `Receipt downloaded as ${result.fileName}. Enable "Ask where to save each file before downloading" in your browser settings if you weren't prompted for a folder.`,
+        );
+      }
+    } catch {
+      setDownloadNote('Could not download the PDF receipt right now. Open View receipt and press Print as an alternative.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleResendEmail = async () => {
+    if (resendingEmail) return;
+    setResendingEmail(true);
+    setResendError('');
+    try {
+      const res = await api.resendOrderEmail(order.orderNumber, order.customerEmail);
+      setLiveEmailDelivery(res.emailDelivery);
+      onOrderUpdated?.(order, res.emailDelivery);
+    } catch (err) {
+      setResendError(err instanceof Error ? err.message : 'Unable to resend confirmation email.');
+    } finally {
+      setResendingEmail(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-8">
@@ -384,51 +428,64 @@ export function OrderConfirmationView({
           <span className="font-mono text-[#F5F2EC]">{order.paymentRef}</span>.
         </p>
 
-        {emailDelivery && (
+        {/* Primary Bill Receipt actions — always available after ordering */}
+        <div className="mt-6 flex flex-wrap items-center gap-3 border border-[#262421] bg-[#0C0C0B] p-4">
+          <button
+            type="button"
+            onClick={() => setReceiptOpen(true)}
+            className="inline-flex h-10 items-center gap-2 bg-[#F5F2EC] px-5 text-xs font-medium tracking-[0.06em] text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC]"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>View receipt</span>
+          </button>
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={() => void handleDownloadReceipt()}
+            className="inline-flex h-10 items-center gap-2 border border-[#C7A683] px-5 text-xs font-medium tracking-[0.06em] text-[#F5F2EC] transition-colors hover:bg-[#1C1B19] disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5 text-[#C7A683]" />
+            <span>{downloading ? 'Saving PDF...' : 'Download receipt (PDF)'}</span>
+          </button>
+          {downloadNote && (
+            <p role="status" className="w-full pt-1 text-xs leading-relaxed text-[#D7C4A8]">
+              {downloadNote}
+            </p>
+          )}
+        </div>
+
+        {activeEmailDelivery && (
           <div
             role="status"
-            className={`mt-6 border p-4 text-xs ${
-              emailDelivery.sent
+            className={`mt-4 border p-4 text-xs ${
+              activeEmailDelivery.sent
                 ? 'border-[#6B785A] bg-[#1A1F16] text-[#D8E2C8]'
                 : 'border-[#C7A683]/50 bg-[#1C1B19] text-[#E6E2D9]'
             }`}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#C7A683]" strokeWidth={1.5} />
                 <div className="space-y-1">
                   <p className="font-medium text-[#F5F2EC]">
-                    {emailDelivery.sent
-                      ? `Confirmation email sent to ${emailDelivery.to}`
-                      : `Digital receipt ready for ${emailDelivery.to}`}
+                    {activeEmailDelivery.sent
+                      ? `Confirmation email sent to ${activeEmailDelivery.to}`
+                      : `Email delivery pending for ${activeEmailDelivery.to}`}
                   </p>
-                  <p className="text-[#A49E95]">{emailDelivery.note}</p>
+                  <p className="leading-relaxed text-[#A49E95]">{activeEmailDelivery.note}</p>
+                  {resendError && <p className="text-[#E07A7A]">{resendError}</p>}
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowReceipt((prev) => !prev)}
-                className="shrink-0 border border-[#C7A683]/50 px-3 py-1.5 text-[11px] font-medium text-[#F5F2EC] transition-colors hover:border-[#C7A683] hover:bg-[#262421]"
+                disabled={resendingEmail}
+                onClick={() => void handleResendEmail()}
+                className="inline-flex shrink-0 items-center gap-1.5 border border-[#C7A683]/50 px-3 py-1.5 text-[11px] font-medium text-[#F5F2EC] transition-colors hover:border-[#C7A683] hover:bg-[#262421] disabled:opacity-50"
               >
-                {showReceipt ? 'Hide receipt' : 'View receipt'}
+                <RefreshCw className={`h-3 w-3 ${resendingEmail ? 'animate-spin' : ''}`} />
+                <span>{resendingEmail ? 'Sending...' : 'Resend email'}</span>
               </button>
             </div>
-
-            {showReceipt && (
-              <div className="mt-4 border-t border-[#262421] pt-4 text-xs text-[#A49E95]">
-                <p className="text-[#F5F2EC]">
-                  <span className="text-[#A49E95]">Subject:</span> {emailDelivery.subject}
-                </p>
-                <p className="mt-1">
-                  <span className="text-[#A49E95]">To:</span> {emailDelivery.to}
-                </p>
-                <p className="mt-1">
-                  <span className="text-[#A49E95]">Shipping destination:</span> {order.shippingAddress.line1},{' '}
-                  {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode},{' '}
-                  {order.shippingAddress.country}
-                </p>
-              </div>
-            )}
           </div>
         )}
 
@@ -492,6 +549,8 @@ export function OrderConfirmationView({
           onUpdated={(updated, delivery) => onOrderUpdated?.(updated, delivery)}
         />
       </div>
+
+      <OrderReceiptModal order={order} open={receiptOpen} onClose={() => setReceiptOpen(false)} />
     </div>
   );
 }

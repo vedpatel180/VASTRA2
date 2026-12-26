@@ -92,3 +92,25 @@
 .nav-link-underline[data-active="true"]::after {
   transform: scaleX(1);
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #141413 !important;
+  }
+  header, footer, nav, .fixed:not([role="dialog"]) {
+    display: none !important;
+  }
+  [role="dialog"] {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+  [role="dialog"] > div {
+    max-height: none !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

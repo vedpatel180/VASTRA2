@@ -416,6 +416,62 @@ app.post('/api/orders/track', rateLimit(30, 60_000), (req, res) => {
   res.json({ order });
 });
 
+app.post('/api/orders/resend-email', rateLimit(10, 60_000), async (req, res) => {
+  const parsed = z
+    .object({
+      orderNumber: z.string().trim().min(4).max(40),
+      email: z.string().trim().email().max(180),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Provide a valid order number and email address.' });
+    return;
+  }
+  const store = loadStore();
+  const order = store.orders.find(
+    (o) =>
+      o.orderNumber.toUpperCase() === parsed.data.orderNumber.toUpperCase() &&
+      o.customerEmail.toLowerCase() === parsed.data.email.toLowerCase(),
+  );
+  if (!order) {
+    res.status(404).json({ error: 'No matching order found for that number and email.' });
+    return;
+  }
+  const token = extractBearerToken(req.headers.authorization);
+  const session = token ? verifySessionToken(token) : null;
+  const registeredRecipients = Array.from(
+    new Set(
+      [order.customerEmail, session?.role === 'customer' ? session.email.toLowerCase() : ''].filter(Boolean),
+    ),
+  );
+  const recipientTo = registeredRecipients.join(', ');
+  const dispatch = await sendOrderConfirmationEmail(order, recipientTo);
+  addAuditLog(
+    store,
+    recipientTo,
+    dispatch.sent
+      ? 'Order Email Resent'
+      : dispatch.errorCode
+        ? `Order Email Resend Fallback (${dispatch.errorCode})`
+        : 'Order Email Resend Queued (SMTP unset)',
+    'email',
+    order.orderNumber,
+    dispatch.note,
+  );
+  saveStore(store);
+
+  res.json({
+    emailDelivery: {
+      sent: dispatch.sent,
+      mode: dispatch.mode,
+      to: dispatch.to,
+      subject: dispatch.subject,
+      note: dispatch.note,
+      errorCode: dispatch.errorCode,
+    },
+  });
+});
+
 app.post('/api/orders/request', rateLimit(15, 60_000), async (req, res) => {
   const parsed = z
     .object({
@@ -687,15 +743,19 @@ app.post('/api/auth/firebase-session', rateLimit(20, 60_000), async (req, res) =
 
     const store = loadStore();
     const normalizedPhoneDigits = phoneNumber.replace(/\D/g, '');
+    const phonesMatch = (storedPhone: string) => {
+      if (!storedPhone) return false;
+      if (storedPhone === phoneNumber) return true;
+      const storedDigits = storedPhone.replace(/\D/g, '');
+      if (storedDigits.length < 10 || normalizedPhoneDigits.length < 10) return false;
+      if (storedDigits === normalizedPhoneDigits) return true;
+      if (storedDigits.length === 10 && normalizedPhoneDigits.endsWith(storedDigits)) return true;
+      if (normalizedPhoneDigits.length === 10 && storedDigits.endsWith(normalizedPhoneDigits)) return true;
+      return false;
+    };
     let user = email
       ? store.users.find((u) => u.email === email)
-      : store.users.find(
-          (u) =>
-            u.phone &&
-            (u.phone === phoneNumber ||
-              (normalizedPhoneDigits.length >= 10 &&
-                u.phone.replace(/\D/g, '') === normalizedPhoneDigits)),
-        );
+      : store.users.find((u) => phonesMatch(u.phone));
 
     if (!user) {
       const displayName =

@@ -90,6 +90,12 @@ export async function sendPhoneOtp(e164Phone: string, containerId: string): Prom
 
   recaptchaVerifier = new RecaptchaVerifier(firebaseAuth, mountEl, {
     size: 'invisible',
+    'expired-callback': () => {
+      clearPhoneRecaptcha();
+    },
+    'error-callback': () => {
+      clearPhoneRecaptcha();
+    },
   });
   try {
     return await signInWithPhoneNumber(firebaseAuth, e164Phone, recaptchaVerifier);

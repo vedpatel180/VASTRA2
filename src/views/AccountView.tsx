@@ -1,11 +1,13 @@
-import { LogOut, Trash2 } from 'lucide-react';
+import { Download, FileText, LogOut, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { MobileOtpSignIn } from '../components/MobileOtpSignIn';
 import { OrderActionPanel } from '../components/OrderActionPanel';
+import { OrderReceiptModal } from '../components/OrderReceiptModal';
 import { WardrobePanel } from '../components/WardrobePanel';
 import { api, setAuthToken } from '../lib/api';
 import { signInWithGoogleForIdToken } from '../lib/firebase';
 import { useLocale } from '../lib/locale-context';
+import { downloadOrderReceiptWithSaveDialog } from '../lib/receipt';
 import type { Order, UserProfile } from '../types';
 
 interface AccountViewProps {
@@ -29,7 +31,7 @@ export function AccountView({
   onOpenWishlist,
   onOpenWardrobe,
 }: AccountViewProps) {
-  const { money } = useLocale();
+  const { currency, money } = useLocale();
   const [authMode, setAuthMode] = useState<'login' | 'phone' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -39,6 +41,7 @@ export function AccountView({
   const [submitting, setSubmitting] = useState(false);
 
   const [tab, setTab] = useState<'orders' | 'wardrobe' | 'profile' | 'addresses'>('orders');
+  const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
   const [profName, setProfName] = useState(user?.fullName || '');
   const [profPhone, setProfPhone] = useState(user?.phone || '');
   const [notifOrders, setNotifOrders] = useState(user?.notificationOrders ?? true);
@@ -375,6 +378,34 @@ export function AccountView({
                     </li>
                   ))}
                 </ul>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReceiptOrder(order)}
+                    className="inline-flex h-8 items-center gap-1.5 border border-[#262421] px-3 text-[11px] text-[#F5F2EC] transition-colors hover:border-[#C7A683]"
+                  >
+                    <FileText className="h-3 w-3 text-[#C7A683]" />
+                    <span>View receipt</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void downloadOrderReceiptWithSaveDialog(order, currency)
+                        .then((r) => {
+                          if (r.status === 'saved_with_picker') {
+                            setFeedback(`Saved ${r.fileName} to your chosen folder.`);
+                          } else if (r.status === 'downloaded') {
+                            setFeedback(`Downloaded ${r.fileName}.`);
+                          }
+                        })
+                        .catch(() => setFeedback('Could not download receipt right now.'));
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 border border-[#C7A683]/60 px-3 text-[11px] text-[#F5F2EC] transition-colors hover:border-[#C7A683] hover:bg-[#1C1B19]"
+                  >
+                    <Download className="h-3 w-3 text-[#C7A683]" />
+                    <span>Download PDF</span>
+                  </button>
+                </div>
                 <OrderActionPanel
                   order={order}
                   compact
@@ -482,6 +513,14 @@ export function AccountView({
             </button>
           </form>
         </div>
+      )}
+
+      {receiptOrder && (
+        <OrderReceiptModal
+          order={receiptOrder}
+          open={Boolean(receiptOrder)}
+          onClose={() => setReceiptOrder(null)}
+        />
       )}
     </div>
   );

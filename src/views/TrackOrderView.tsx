@@ -1,17 +1,22 @@
+import { Download, FileText } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { OrderActionPanel } from '../components/OrderActionPanel';
+import { OrderReceiptModal } from '../components/OrderReceiptModal';
 import { api } from '../lib/api';
 import { useLocale } from '../lib/locale-context';
+import { downloadOrderReceiptWithSaveDialog } from '../lib/receipt';
 import type { Order } from '../types';
 
 const TIMELINE = ['confirmed', 'preparing', 'shipped', 'delivered'];
 
 export function TrackOrderView() {
-  const { money } = useLocale();
+  const { currency, money } = useLocale();
   const [orderNumber, setOrderNumber] = useState('');
   const [email, setEmail] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [downloadNote, setDownloadNote] = useState('');
 
   const handleLookup = async (e: FormEvent) => {
     e.preventDefault();
@@ -105,7 +110,42 @@ export function TrackOrderView() {
             ))}
           </ul>
 
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReceiptOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 bg-[#F5F2EC] px-4 text-xs font-medium text-[#0C0C0B] transition-colors hover:bg-[#DDD7CC]"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>View receipt</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDownloadNote('');
+                void downloadOrderReceiptWithSaveDialog(order, currency)
+                  .then((r) => {
+                    if (r.status === 'saved_with_picker') {
+                      setDownloadNote(`Saved ${r.fileName} to your chosen folder.`);
+                    } else if (r.status === 'downloaded') {
+                      setDownloadNote(
+                        `Downloaded ${r.fileName}. Enable "Ask where to save each file before downloading" in your browser settings if no folder prompt appeared.`,
+                      );
+                    }
+                  })
+                  .catch(() => setDownloadNote('Could not download receipt right now.'));
+              }}
+              className="inline-flex h-9 items-center gap-1.5 border border-[#C7A683] px-4 text-xs font-medium text-[#F5F2EC] transition-colors hover:bg-[#1C1B19]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#C7A683]" />
+              <span>Download PDF</span>
+            </button>
+            {downloadNote && <p role="status" className="w-full text-xs text-[#D7C4A8]">{downloadNote}</p>}
+          </div>
+
           <OrderActionPanel order={order} onUpdated={(updated) => setOrder(updated)} />
+
+          <OrderReceiptModal order={order} open={receiptOpen} onClose={() => setReceiptOpen(false)} />
         </div>
       )}
     </div>

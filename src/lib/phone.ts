@@ -100,9 +100,10 @@ export function mapPhoneAuthError(err: unknown): string {
     raw === 'auth/billing-not-enabled' ||
     raw === 'auth/quota-exceeded' ||
     msg.includes('billing-not-enabled') ||
+    msg.includes('BILLING_NOT_ENABLED') ||
     msg.includes('quota-exceeded')
   ) {
-    return 'Firebase SMS quota or billing limit reached. Enable Blaze billing in Firebase Console or add a test phone number under Authentication → Sign-in method → Phone.';
+    return 'Real SMS OTP requires Blaze billing on Firebase project vastra-64329. To test for free right now, add a test phone number in Firebase Console → Authentication → Sign-in method → Phone → Phone numbers for testing, or upgrade to Blaze billing.';
   }
   if (raw === 'auth/captcha-check-failed' || msg.includes('captcha-check-failed')) {
     return 'Security verification failed. Please refresh and try again.';
