@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/lib/commerce.test.ts server/email.test.ts src/lib/i18n.test.ts src/lib/aiGrounding.test.ts server/ai.test.ts server/seed.test.ts firestore.rules.test.ts src/lib/receipt.test.ts"
+    "test": "tsx --test src/lib/commerce.test.ts server/email.test.ts src/lib/i18n.test.ts src/lib/aiGrounding.test.ts server/ai.test.ts server/seed.test.ts firestore.rules.test.ts src/lib/receipt.test.ts src/lib/cookies.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -5,9 +5,10 @@ import type { PageRoute } from '../types';
 
 interface FooterProps {
   onNavigate: (route: PageRoute) => void;
+  onOpenCookieSettings?: () => void;
 }
 
-export function Footer({ onNavigate }: FooterProps) {
+export function Footer({ onNavigate, onOpenCookieSettings }: FooterProps) {
   const { tr } = useLocale();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -166,6 +167,13 @@ export function Footer({ onNavigate }: FooterProps) {
                     Privacy Policy
                   </button>
                 </li>
+                {onOpenCookieSettings && (
+                  <li>
+                    <button type="button" onClick={onOpenCookieSettings} className="hover:text-[#F5F2EC]">
+                      Cookie Preferences
+                    </button>
+                  </li>
+                )}
                 <li>
                   <button type="button" onClick={() => onNavigate('terms')} className="hover:text-[#F5F2EC]">
                     Terms

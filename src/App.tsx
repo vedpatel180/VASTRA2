@@ -1,13 +1,19 @@
-import { X } from 'lucide-react';
+import { MessageSquare, X } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
-import { CartDrawer } from './components/CartDrawer';
-import { CatalogChatWidget } from './components/CatalogChatWidget';
+import { CookieConsent } from './components/CookieConsent';
 import { FirestoreErrorBoundary } from './components/FirestoreErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { SearchOverlay } from './components/SearchOverlay';
 import { api, setAuthToken } from './lib/api';
 import { calculateOrderTotals } from './lib/commerce';
+import {
+  buildAcceptAllConsent,
+  buildEssentialOnlyConsent,
+  readCookieConsent,
+  saveCookieConsent,
+  type CookieConsentState,
+  type OptionalCookieChoices,
+} from './lib/cookies';
 import type {
   CartItem,
   Coupon,
@@ -34,6 +40,9 @@ const ProductDetailView = lazy(() =>
 );
 const TrackOrderView = lazy(() => import('./views/TrackOrderView').then((m) => ({ default: m.TrackOrderView })));
 const WardrobeView = lazy(() => import('./views/WardrobeView').then((m) => ({ default: m.WardrobeView })));
+const CartDrawer = lazy(() => import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })));
+const SearchOverlay = lazy(() => import('./components/SearchOverlay').then((m) => ({ default: m.SearchOverlay })));
+const CatalogChatWidget = lazy(() => import('./components/CatalogChatWidget').then((m) => ({ default: m.CatalogChatWidget })));
 
 function RouteFallback() {
   return (
@@ -74,7 +83,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [chatMounted, setChatMounted] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentState | null>(() => readCookieConsent());
+  const [cookieModalOpen, setCookieModalOpen] = useState(false);
   const [toast, setToast] = useState<string>('');
 
   const [cart, setCart] = useState<CartItem[]>(() => readJson(CART_KEY, []));
@@ -102,7 +114,13 @@ export default function App() {
       setProducts(data.products);
       setReviews(data.reviews);
     } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load catalog.');
+      try {
+        const seed = await import('../server/seed');
+        setProducts(seed.SEED_PRODUCTS);
+        setReviews(seed.SEED_REVIEWS);
+      } catch {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load catalog.');
+      }
     } finally {
       setLoading(false);
     }
@@ -110,13 +128,19 @@ export default function App() {
 
   useEffect(() => {
     void loadCatalog();
-    // Defer Firebase Analytics SDK until browser is idle so it never blocks first paint
     const timer = window.setTimeout(() => {
-      void import('./lib/firebase').then((m) => m.initFirebaseAnalytics()).catch(() => undefined);
       void import('./lib/firebaseAiDb').then((m) => m.testFirestoreConnection()).catch(() => undefined);
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [loadCatalog]);
+
+  useEffect(() => {
+    if (!cookieConsent?.analytics) return;
+    const timer = window.setTimeout(() => {
+      void import('./lib/firebase').then((m) => m.initFirebaseAnalytics()).catch(() => undefined);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [cookieConsent?.analytics]);
 
   useEffect(() => {
     try {
@@ -135,12 +159,13 @@ export default function App() {
   }, [wishlist]);
 
   useEffect(() => {
+    if (cookieConsent && !cookieConsent.preferences) return;
     try {
       window.localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds));
     } catch {
       // ignore
     }
-  }, [recentIds]);
+  }, [recentIds, cookieConsent]);
 
   const hydratedCart: HydratedCartItem[] = useMemo(() => {
     const list: HydratedCartItem[] = [];
@@ -256,6 +281,16 @@ export default function App() {
     setUserOrders([]);
     showToast('Signed out.');
   };
+
+  const applyCookieChoices = useCallback(
+    (choices: OptionalCookieChoices, message: string) => {
+      const saved = saveCookieConsent(choices);
+      setCookieConsent(saved);
+      setCookieModalOpen(false);
+      showToast(message);
+    },
+    [showToast],
+  );
 
   const handleOrderConfirmed = (order: Order, emailDelivery?: EmailDeliveryInfo) => {
     setToast('');
@@ -411,35 +446,88 @@ export default function App() {
         )}
       </main>
 
-      <Footer onNavigate={(r) => navigate(r)} />
+      <Footer onNavigate={(r) => navigate(r)} onOpenCookieSettings={() => setCookieModalOpen(true)} />
 
-      <SearchOverlay
-        open={searchOpen}
-        products={products}
-        userId={user?.id ?? null}
-        onClose={() => setSearchOpen(false)}
-        onSelectProduct={openProduct}
-        onSubmitQuery={(q) => {
-          setSearchQuery(q);
-          setRoute('shop');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+      <Suspense fallback={null}>
+        {searchOpen && (
+          <SearchOverlay
+            open={searchOpen}
+            products={products}
+            userId={user?.id ?? null}
+            onClose={() => setSearchOpen(false)}
+            onSelectProduct={openProduct}
+            onSubmitQuery={(q) => {
+              setSearchQuery(q);
+              setRoute('shop');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {cartOpen && (
+          <CartDrawer
+            open={cartOpen}
+            items={hydratedCart}
+            pricing={pricing}
+            onClose={() => setCartOpen(false)}
+            onUpdateQty={updateQty}
+            onRemoveItem={removeItem}
+            onCheckout={() => {
+              setCartOpen(false);
+              navigate('checkout');
+            }}
+          />
+        )}
+
+        {chatMounted && (
+          <CatalogChatWidget products={products} onSelectProduct={openProduct} defaultOpen />
+        )}
+      </Suspense>
+
+      {!chatMounted && (
+        <div className="fixed bottom-4 right-4 z-40 sm:bottom-6 sm:right-6">
+          <button
+            type="button"
+            onPointerEnter={() => void import('./components/CatalogChatWidget')}
+            onClick={() => setChatMounted(true)}
+            aria-label="Ask VASTRA AI chat"
+            className="flex items-center gap-2.5 border border-[#C7A683]/60 bg-[#141413] px-4 py-3 text-xs font-medium tracking-[0.08em] text-[#F5F2EC] shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-colors hover:border-[#C7A683] hover:bg-[#1C1B19]"
+          >
+            <MessageSquare className="h-4 w-4 text-[#C7A683]" />
+            <span>Ask VASTRA</span>
+          </button>
+        </div>
+      )}
+
+      <CookieConsent
+        consent={cookieConsent}
+        preferencesOpen={cookieModalOpen}
+        onOpenPreferences={() => setCookieModalOpen(true)}
+        onClosePreferences={() => setCookieModalOpen(false)}
+        onAcceptAll={() => {
+          const all = buildAcceptAllConsent();
+          applyCookieChoices(
+            { preferences: all.preferences, analytics: all.analytics, personalization: all.personalization },
+            'All cookie preferences accepted.',
+          );
+        }}
+        onRejectOptional={() => {
+          const essential = buildEssentialOnlyConsent();
+          applyCookieChoices(
+            {
+              preferences: essential.preferences,
+              analytics: essential.analytics,
+              personalization: essential.personalization,
+            },
+            'Only essential cookies active.',
+          );
+        }}
+        onSavePreferences={(choices) => applyCookieChoices(choices, 'Cookie preferences saved.')}
+        onNavigate={(r) => {
+          setCookieModalOpen(false);
+          navigate(r);
         }}
       />
-
-      <CartDrawer
-        open={cartOpen}
-        items={hydratedCart}
-        pricing={pricing}
-        onClose={() => setCartOpen(false)}
-        onUpdateQty={updateQty}
-        onRemoveItem={removeItem}
-        onCheckout={() => {
-          setCartOpen(false);
-          navigate('checkout');
-        }}
-      />
-
-      <CatalogChatWidget products={products} onSelectProduct={openProduct} />
 
       {sizeGuideOpen && (
         <div

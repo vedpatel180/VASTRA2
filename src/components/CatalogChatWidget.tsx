@@ -9,6 +9,7 @@ import { ProductImage } from './ProductImage';
 interface CatalogChatWidgetProps {
   products: Product[];
   onSelectProduct: (product: Product) => void;
+  defaultOpen?: boolean;
 }
 
 const STARTER_PROMPTS = [
@@ -27,9 +28,9 @@ function createWelcomeMessage(): CatalogChatMessage {
   };
 }
 
-export function CatalogChatWidget({ products, onSelectProduct }: CatalogChatWidgetProps) {
+export function CatalogChatWidget({ products, onSelectProduct, defaultOpen = false }: CatalogChatWidgetProps) {
   const { money } = useLocale();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [messages, setMessages] = useState<CatalogChatMessage[]>(() => [createWelcomeMessage()]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);

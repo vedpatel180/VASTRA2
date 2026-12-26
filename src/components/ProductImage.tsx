@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface ProductImageProps {
   src: string;
@@ -10,6 +10,19 @@ interface ProductImageProps {
   fit?: 'cover' | 'contain';
 }
 
+export function normalizeImageSrc(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:image/') || /^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const stripped = trimmed
+    .replace(/^\/?public\/images\//, '/images/')
+    .replace(/^\/?src\/assets\/images\//, '/images/')
+    .replace(/^images\//, '/images/');
+  return stripped.startsWith('/') ? stripped : `/${stripped}`;
+}
+
 export function ProductImage({
   src,
   alt,
@@ -19,9 +32,14 @@ export function ProductImage({
   priority = false,
   fit = 'cover',
 }: ProductImageProps) {
+  const normalizedSrc = normalizeImageSrc(src);
   const [failed, setFailed] = useState(false);
 
-  if (failed || !src) {
+  useEffect(() => {
+    setFailed(false);
+  }, [normalizedSrc]);
+
+  if (failed || !normalizedSrc) {
     return (
       <div
         className={`flex h-full w-full flex-col items-center justify-center bg-[#1C1B19] px-4 text-center text-[#A49E95] ${className}`}
@@ -36,7 +54,7 @@ export function ProductImage({
 
   return (
     <img
-      src={src}
+      src={normalizedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : 'lazy'}

@@ -222,6 +222,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }, adminToken),
+  adminUpdateProduct: (
+    productId: string,
+    payload: {
+      priceCents?: number;
+      compareAtCents?: number | null;
+      category?: string;
+      isFeatured?: boolean;
+      isTrending?: boolean;
+      isNew?: boolean;
+      isSale?: boolean;
+    },
+  ) =>
+    request<{ product: Product }>(`/api/admin/products/${encodeURIComponent(productId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, adminToken),
   adminUpdateStock: (productId: string, variantId: string, stock: number) =>
     request<{ product: Product }>(`/api/admin/products/${encodeURIComponent(productId)}/stock`, {
       method: 'PATCH',

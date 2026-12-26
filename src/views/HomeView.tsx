@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type AnimationPlaybackControls } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ProductCard } from '../components/ProductCard';
 import { ProductImage } from '../components/ProductImage';
 import { useLocale } from '../lib/locale-context';
@@ -37,6 +37,13 @@ const HERO_SLIDES = [
     caption: 'Gabardine Trench',
     objectPosition: '50% 10%',
   },
+];
+
+// Clone tail & head slides so forward/backward wrap-around glides infinitely in one smooth direction
+const HERO_TRACK_SLIDES = [
+  { ...HERO_SLIDES[HERO_SLIDES.length - 1], trackKey: 'clone-head' },
+  ...HERO_SLIDES.map((slide) => ({ ...slide, trackKey: slide.id })),
+  { ...HERO_SLIDES[0], trackKey: 'clone-tail' },
 ];
 
 const NEW_ARRIVAL_STRIP_FALLBACKS = [
@@ -107,13 +114,17 @@ export function HomeView({
   const isRtl = language === 'ar';
   const prefersReducedMotion = useReducedMotion();
 
-  // Hero editorial slider state
+  // Infinite GPU-composited hero editorial slider state
   const [heroSlideIdx, setHeroSlideIdx] = useState(0);
   const [isHeroPaused, setIsHeroPaused] = useState(false);
-  const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [cycleKey, setCycleKey] = useState(0);
-  const swipeStartX = useRef<number | null>(null);
+
+  const trackProgress = useMotionValue(1);
+  const trackTransform = useTransform(trackProgress, (v) => `translate3d(${-v * 100}%, 0, 0)`);
+  const animControlsRef = useRef<AnimationPlaybackControls | null>(null);
+  const swipeStartXRef = useRef<number | null>(null);
+  const dragStartTrackRef = useRef<number>(1);
   const carouselViewportRef = useRef<HTMLDivElement | null>(null);
 
   // Default elevated focal card matches the 3rd floating card in the editorial strip
@@ -123,60 +134,113 @@ export function HomeView({
   const titleLines = useMemo(() => tr.heroTitle.split('\n'), [tr.heroTitle]);
   const currentHero = HERO_SLIDES[heroSlideIdx];
 
-  const goToHeroSlide = (nextIdx: number) => {
-    const wrapped = (nextIdx + HERO_SLIDES.length) % HERO_SLIDES.length;
-    setHeroSlideIdx(wrapped);
-    setCycleKey((k) => k + 1);
-  };
+  const glideToTrack = useCallback(
+    (targetTrack: number, logicalIdx: number) => {
+      animControlsRef.current?.stop();
+      setHeroSlideIdx(logicalIdx);
+      setCycleKey((k) => k + 1);
 
-  // Preload remaining hero slides for seamless transitions
+      const currentVal = trackProgress.get();
+      // Normalize silently if hovering on a clone edge before beginning a new glide
+      if (currentVal > HERO_SLIDES.length + 0.5) {
+        trackProgress.jump(currentVal - HERO_SLIDES.length);
+      } else if (currentVal < 0.5) {
+        trackProgress.jump(currentVal + HERO_SLIDES.length);
+      }
+
+      animControlsRef.current = animate(trackProgress, targetTrack, {
+        duration: prefersReducedMotion ? 0.01 : 0.96,
+        ease: [0.16, 1, 0.3, 1],
+        onComplete: () => {
+          if (targetTrack >= HERO_SLIDES.length + 1) {
+            trackProgress.jump(1);
+          } else if (targetTrack <= 0) {
+            trackProgress.jump(HERO_SLIDES.length);
+          }
+        },
+      });
+    },
+    [prefersReducedMotion, trackProgress],
+  );
+
+  const stepHeroSlide = useCallback(
+    (delta: -1 | 1) => {
+      const len = HERO_SLIDES.length;
+      const nextLogical = (heroSlideIdx + delta + len) % len;
+      if (delta === 1 && heroSlideIdx === len - 1) {
+        glideToTrack(len + 1, nextLogical);
+      } else if (delta === -1 && heroSlideIdx === 0) {
+        glideToTrack(0, nextLogical);
+      } else {
+        glideToTrack(nextLogical + 1, nextLogical);
+      }
+    },
+    [glideToTrack, heroSlideIdx],
+  );
+
+  const goToHeroSlide = useCallback(
+    (targetIdx: number) => {
+      const len = HERO_SLIDES.length;
+      const wrapped = ((targetIdx % len) + len) % len;
+      glideToTrack(wrapped + 1, wrapped);
+    },
+    [glideToTrack],
+  );
+
+  // Preload & GPU-decode remaining hero slides so first swipe/auto-slide is zero-jank
   useEffect(() => {
     HERO_SLIDES.slice(1).forEach((slide) => {
       const img = new Image();
       img.src = slide.image;
+      img.decode?.().catch(() => undefined);
     });
+    return () => {
+      animControlsRef.current?.stop();
+    };
   }, []);
 
-  // Gentle auto-advance every 5s when not paused, not dragging, and tab is visible
+  // Gentle auto-advance every 5.2s when not paused, not dragging, and tab is visible
   useEffect(() => {
     if (isHeroPaused || isDragging || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
-      setHeroSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
-      setCycleKey((k) => k + 1);
-    }, 5000);
+      stepHeroSlide(1);
+    }, 5200);
     return () => window.clearInterval(timer);
-  }, [isHeroPaused, isDragging, prefersReducedMotion, cycleKey]);
+  }, [isHeroPaused, isDragging, prefersReducedMotion, stepHeroSlide]);
 
   const handleHeroPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    // Ignore pointer starts on buttons inside the carousel
     if ((e.target as HTMLElement).closest('button')) return;
-    swipeStartX.current = e.clientX;
+    animControlsRef.current?.stop();
+    swipeStartXRef.current = e.clientX;
+    dragStartTrackRef.current = heroSlideIdx + 1;
+    trackProgress.jump(heroSlideIdx + 1);
     setIsDragging(true);
-    setDragOffset(0);
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
   const handleHeroPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (swipeStartX.current === null) return;
-    const delta = e.clientX - swipeStartX.current;
-    // Slight elastic resistance when pulling beyond first/last slide
-    const clamped = Math.max(-220, Math.min(220, delta));
-    setDragOffset(clamped);
+    if (swipeStartXRef.current === null) return;
+    const viewportWidth = carouselViewportRef.current?.clientWidth || 580;
+    const deltaPx = e.clientX - swipeStartXRef.current;
+    const normalizedDelta = (isRtl ? -deltaPx : deltaPx) / viewportWidth;
+    const clamped = Math.max(-1.05, Math.min(1.05, normalizedDelta));
+    trackProgress.set(dragStartTrackRef.current - clamped);
   };
 
   const finishHeroDrag = (clientX: number | null) => {
-    if (swipeStartX.current === null) return;
-    const delta = clientX !== null ? clientX - swipeStartX.current : dragOffset;
-    swipeStartX.current = null;
+    if (swipeStartXRef.current === null) return;
+    const viewportWidth = carouselViewportRef.current?.clientWidth || 580;
+    const deltaPx = clientX !== null ? clientX - swipeStartXRef.current : 0;
+    const orientedDelta = isRtl ? -deltaPx : deltaPx;
+    swipeStartXRef.current = null;
     setIsDragging(false);
-    setDragOffset(0);
-    if (Math.abs(delta) < 48) return;
-    if (delta < 0) {
-      goToHeroSlide(heroSlideIdx + (isRtl ? -1 : 1));
-    } else {
-      goToHeroSlide(heroSlideIdx + (isRtl ? 1 : -1));
+
+    if (Math.abs(orientedDelta) < Math.max(40, viewportWidth * 0.08)) {
+      glideToTrack(heroSlideIdx + 1, heroSlideIdx);
+      return;
     }
+    stepHeroSlide(orientedDelta < 0 ? 1 : -1);
   };
 
   const handleHeroPointerUp = (e: PointerEvent<HTMLDivElement>) => {
@@ -185,9 +249,19 @@ export function HomeView({
   };
 
   const handleHeroPointerCancel = () => {
-    swipeStartX.current = null;
+    swipeStartXRef.current = null;
     setIsDragging(false);
-    setDragOffset(0);
+    glideToTrack(heroSlideIdx + 1, heroSlideIdx);
+  };
+
+  const handleHeroKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepHeroSlide(isRtl ? -1 : 1);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepHeroSlide(isRtl ? 1 : -1);
+    }
   };
 
   const stripCards = useMemo(
@@ -246,9 +320,11 @@ export function HomeView({
               </div>
             </motion.div>
 
-            {/* Modern Full-Track Horizontal Sliding Studio Portrait Carousel */}
+            {/* Modern GPU-Composited Infinite Horizontal Studio Portrait Carousel */}
             <div
               ref={carouselViewportRef}
+              tabIndex={0}
+              onKeyDown={handleHeroKeyDown}
               onMouseEnter={() => setIsHeroPaused(true)}
               onMouseLeave={() => {
                 setIsHeroPaused(false);
@@ -263,47 +339,42 @@ export function HomeView({
               role="region"
               aria-roledescription="carousel"
               aria-label="Featured seasonal lookbook"
-              className={`relative mx-auto h-[440px] w-full max-w-[460px] touch-pan-y select-none overflow-hidden bg-[#0C0C0B] sm:h-[540px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[580px] lg:max-w-none ${
+              className={`relative mx-auto h-[440px] w-full max-w-[460px] touch-pan-y select-none overflow-hidden bg-[#0C0C0B] focus:outline-none sm:h-[540px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[580px] lg:max-w-none ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               } ${isRtl ? 'lg:left-0' : 'lg:right-0'}`}
             >
-              {/* Full-width horizontal sliding rail */}
+              {/* Full-width infinite horizontal sliding rail driven directly on GPU compositor */}
               <motion.div
                 className="flex h-full w-full will-change-transform"
                 style={{
                   direction: 'ltr',
-                  transform: `translate3d(calc(${-heroSlideIdx * 100}% + ${isRtl ? -dragOffset : dragOffset}px), 0, 0)`,
-                  transition:
-                    isDragging || prefersReducedMotion
-                      ? 'none'
-                      : 'transform 820ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  transform: trackTransform,
                 }}
               >
-                {HERO_SLIDES.map((slide, idx) => {
-                  const isActive = idx === heroSlideIdx;
-                  const distance = idx - heroSlideIdx;
+                {HERO_TRACK_SLIDES.map((slide) => {
+                  const isActive = slide.id === currentHero.id;
                   return (
                     <div
-                      key={slide.id}
-                      aria-hidden={!isActive}
+                      key={slide.trackKey}
+                      aria-hidden={!isActive || slide.trackKey.startsWith('clone-')}
                       className="relative h-full w-full shrink-0 overflow-hidden bg-[#0C0C0B]"
                     >
                       <img
                         src={slide.image}
                         alt={slide.alt}
                         referrerPolicy="no-referrer"
-                        decoding="sync"
-                        fetchPriority={idx === 0 ? 'high' : 'auto'}
+                        decoding={slide.id === 'cashmere' ? 'sync' : 'async'}
+                        fetchPriority={slide.id === 'cashmere' ? 'high' : 'auto'}
                         draggable={false}
                         style={{
                           objectPosition: slide.objectPosition,
                           transform: prefersReducedMotion
                             ? 'none'
-                            : `scale(${isActive ? 1.02 : 1.12}) translate3d(${distance * -10}%, 0, 0)`,
-                          opacity: isActive ? 1 : 0.45,
+                            : `scale(${isActive ? 1.01 : 1.07})`,
+                          opacity: isActive ? 1 : 0.62,
                           transition: prefersReducedMotion
                             ? 'none'
-                            : 'transform 960ms cubic-bezier(0.22, 1, 0.36, 1), opacity 640ms cubic-bezier(0.22, 1, 0.36, 1)',
+                            : 'transform 1050ms cubic-bezier(0.16, 1, 0.3, 1), opacity 820ms cubic-bezier(0.22, 1, 0.36, 1)',
                         }}
                         className="pointer-events-none h-full w-full object-cover brightness-[0.98] contrast-[1.06] saturate-[0.92] will-change-transform"
                       />
@@ -342,18 +413,15 @@ export function HomeView({
                       0{heroSlideIdx + 1} / 0{HERO_SLIDES.length}
                     </span>
                     <span className="h-px w-5 shrink-0 bg-[#F5F2EC]/25" aria-hidden="true" />
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.span
-                        key={currentHero.id}
-                        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-                        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                        className="truncate text-[#E6E2D9]"
-                      >
-                        {currentHero.caption}
-                      </motion.span>
-                    </AnimatePresence>
+                    <motion.span
+                      key={currentHero.id}
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                      className="truncate text-[#E6E2D9]"
+                    >
+                      {currentHero.caption}
+                    </motion.span>
                   </div>
                   <div className="mt-2.5 flex max-w-[220px] items-center gap-1.5" role="tablist" aria-label="Choose lookbook slide">
                     {HERO_SLIDES.map((slide, idx) => {
@@ -375,7 +443,7 @@ export function HomeView({
                                 initial={{ scaleX: prefersReducedMotion || isHeroPaused ? 1 : 0 }}
                                 animate={{ scaleX: 1 }}
                                 transition={{
-                                  duration: prefersReducedMotion || isHeroPaused ? 0 : 5,
+                                  duration: prefersReducedMotion || isHeroPaused ? 0 : 5.2,
                                   ease: 'linear',
                                 }}
                                 style={{ transformOrigin: isRtl ? 'right' : 'left' }}
@@ -393,7 +461,7 @@ export function HomeView({
                   <button
                     type="button"
                     aria-label="Previous slide"
-                    onClick={() => goToHeroSlide(heroSlideIdx - 1)}
+                    onClick={() => stepHeroSlide(-1)}
                     className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/70 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
                   >
                     <ChevronLeft className="h-4 w-4 rtl:rotate-180" strokeWidth={1.4} />
@@ -401,7 +469,7 @@ export function HomeView({
                   <button
                     type="button"
                     aria-label="Next slide"
-                    onClick={() => goToHeroSlide(heroSlideIdx + 1)}
+                    onClick={() => stepHeroSlide(1)}
                     className="flex h-9 w-9 items-center justify-center border border-[#F5F2EC]/20 bg-[#0C0C0B]/70 text-[#F5F2EC] backdrop-blur-sm transition-colors hover:border-[#C7A683] hover:text-[#C7A683]"
                   >
                     <ChevronRight className="h-4 w-4 rtl:rotate-180" strokeWidth={1.4} />
@@ -479,10 +547,10 @@ export function HomeView({
                           onNavigate('new-arrivals');
                         }
                       }}
-                      className={`group relative flex flex-col text-left transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      className={`group relative flex flex-col text-left transition-[transform,border-color,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
                         isActive
-                          ? 'z-10 border border-[#C7A683]/45 bg-[#1B1A18] shadow-[0_18px_42px_rgba(0,0,0,0.55)] lg:-my-5 lg:py-4'
-                          : 'border border-[#262421] bg-[#141413]/96 hover:border-[#C7A683]/35 lg:py-2'
+                          ? 'z-10 border border-[#C7A683]/45 bg-[#1B1A18] shadow-[0_18px_42px_rgba(0,0,0,0.55)] lg:-translate-y-2'
+                          : 'border border-[#262421] bg-[#141413]/96 hover:border-[#C7A683]/35 lg:translate-y-0'
                       }`}
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#141413]">

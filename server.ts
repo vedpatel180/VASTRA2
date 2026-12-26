@@ -129,6 +129,21 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
 
 function sanitizeImageUrl(url: string): string {
   const trimmed = url.trim();
+  if (/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/src/assets/images/')) {
+    return trimmed.replace('/src/assets/images/', '/images/');
+  }
+  if (trimmed.startsWith('src/assets/images/')) {
+    return `/${trimmed.replace('src/assets/images/', 'images/')}`;
+  }
+  if (trimmed.startsWith('public/images/')) {
+    return trimmed.replace(/^public/, '');
+  }
+  if (trimmed.startsWith('images/')) {
+    return `/${trimmed}`;
+  }
   if (trimmed.startsWith('/')) return trimmed;
   try {
     const parsed = new URL(trimmed);
@@ -1019,55 +1034,77 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
       category: z.string().trim().min(2).max(50),
       collection: z.string().trim().min(2).max(80),
       priceCents: z.number().int().min(100).max(5_000_000),
+      compareAtCents: z.number().int().min(100).max(5_000_000).nullable().optional(),
       description: z.string().trim().min(10).max(1200),
       fabric: z.string().trim().min(3).max(200),
       care: z.string().trim().min(3).max(200).default('Dry clean only'),
       origin: z.string().trim().min(2).max(100).default('Made in Italy'),
-      image: z.string().trim().min(1).max(500),
+      fitNote: z.string().trim().min(2).max(200).default('Tailored architectural fit.'),
+      image: z.string().trim().min(1).max(450_000),
       colorName: z.string().trim().min(2).max(40).default('Charcoal'),
       colorHex: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default('#2C2B29'),
-      sizes: z.array(z.string().min(1).max(10)).min(1).max(8).default(['S', 'M', 'L']),
+      sizes: z.array(z.string().trim().min(1).max(10)).min(1).max(10).default(['S', 'M', 'L']),
       initialStock: z.number().int().min(0).max(1000).default(10),
+      isNew: z.boolean().optional().default(true),
+      isTrending: z.boolean().optional().default(false),
+      isFeatured: z.boolean().optional().default(false),
+      isSale: z.boolean().optional().default(false),
     })
     .safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Please provide valid product fields.' });
+    res.status(400).json({ error: 'Please provide valid product fields (title, SKU, price, category, fabric, image, and 10+ char description).' });
     return;
   }
   const store = loadStore();
+  const normalizedSku = parsed.data.sku.toUpperCase();
+  if (store.products.some((p) => p.active && p.sku.toUpperCase() === normalizedSku)) {
+    res.status(409).json({ error: `A product with SKU ${normalizedSku} already exists.` });
+    return;
+  }
   const id = `vtr-${crypto.randomUUID().slice(0, 8)}`;
   const slug = `${parsed.data.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}-${id.slice(-4)}`;
+  const compareAtCents =
+    parsed.data.compareAtCents && parsed.data.compareAtCents > parsed.data.priceCents
+      ? parsed.data.compareAtCents
+      : null;
+  const uniqueSizes = Array.from(new Set(parsed.data.sizes.map((s) => s.trim()).filter(Boolean)));
   const product: Product = {
     id,
     slug,
-    sku: parsed.data.sku.toUpperCase(),
+    sku: normalizedSku,
     name: parsed.data.name,
     gender: parsed.data.gender,
     category: parsed.data.category,
     collection: parsed.data.collection,
     priceCents: parsed.data.priceCents,
-    compareAtCents: null,
+    compareAtCents,
     description: parsed.data.description,
     fabric: parsed.data.fabric,
     care: parsed.data.care,
     origin: parsed.data.origin,
-    fitNote: 'Tailored architectural fit.',
+    fitNote: parsed.data.fitNote,
     images: [sanitizeImageUrl(parsed.data.image)],
-    objectPosition: '50% 18%',
-    tags: [parsed.data.category.toLowerCase(), parsed.data.collection.toLowerCase(), parsed.data.gender],
-    isNew: true,
-    isTrending: false,
-    isFeatured: false,
-    isSale: false,
+    objectPosition:
+      parsed.data.category === 'Accessories' || parsed.data.category === 'Footwear' ? '50% 50%' : '50% 18%',
+    tags: [
+      parsed.data.category.toLowerCase(),
+      parsed.data.collection.toLowerCase(),
+      parsed.data.gender,
+      parsed.data.colorName.toLowerCase(),
+    ],
+    isNew: parsed.data.isNew,
+    isTrending: parsed.data.isTrending,
+    isFeatured: parsed.data.isFeatured,
+    isSale: parsed.data.isSale || Boolean(compareAtCents),
     active: true,
     createdAt: new Date().toISOString(),
-    variants: parsed.data.sizes.map((size) => ({
-      id: `${id}-${size.toLowerCase()}`,
+    variants: (uniqueSizes.length > 0 ? uniqueSizes : ['S', 'M', 'L']).map((size) => ({
+      id: `${id}-${size.toLowerCase().replace(/[^a-z0-9]+/g, '')}`,
       colorName: parsed.data.colorName,
-      colorHex: parsed.data.colorHex,
+      colorHex: parsed.data.colorHex.toUpperCase(),
       size,
       stock: parsed.data.initialStock,
       lowStockThreshold: 4,
@@ -1077,6 +1114,45 @@ app.post('/api/admin/products', requireAdmin, (req, res) => {
   addAuditLog(store, 'admin@vastra', 'Product Created', 'product', product.sku, `Created ${product.name}`);
   saveStore(store);
   res.status(201).json({ product });
+});
+
+app.patch('/api/admin/products/:productId', requireAdmin, (req, res) => {
+  const parsed = z
+    .object({
+      priceCents: z.number().int().min(100).max(5_000_000).optional(),
+      compareAtCents: z.number().int().min(100).max(5_000_000).nullable().optional(),
+      category: z.string().trim().min(2).max(50).optional(),
+      isFeatured: z.boolean().optional(),
+      isTrending: z.boolean().optional(),
+      isNew: z.boolean().optional(),
+      isSale: z.boolean().optional(),
+    })
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid product update payload.' });
+    return;
+  }
+  const store = loadStore();
+  const product = store.products.find((p) => p.id === req.params.productId);
+  if (!product) {
+    res.status(404).json({ error: 'Product not found.' });
+    return;
+  }
+  if (parsed.data.priceCents !== undefined) product.priceCents = parsed.data.priceCents;
+  if (parsed.data.compareAtCents !== undefined) {
+    product.compareAtCents =
+      parsed.data.compareAtCents && parsed.data.compareAtCents > product.priceCents
+        ? parsed.data.compareAtCents
+        : null;
+  }
+  if (parsed.data.category !== undefined) product.category = parsed.data.category;
+  if (parsed.data.isFeatured !== undefined) product.isFeatured = parsed.data.isFeatured;
+  if (parsed.data.isTrending !== undefined) product.isTrending = parsed.data.isTrending;
+  if (parsed.data.isNew !== undefined) product.isNew = parsed.data.isNew;
+  if (parsed.data.isSale !== undefined) product.isSale = parsed.data.isSale;
+  addAuditLog(store, 'admin@vastra', 'Product Updated', 'product', product.sku, `Updated ${product.name}`);
+  saveStore(store);
+  res.json({ product });
 });
 
 app.patch('/api/admin/products/:productId/stock', requireAdmin, (req, res) => {
@@ -1538,8 +1614,9 @@ ${urls.map((u) => `  <url><loc>${base}${u}</loc></url>`).join('\n')}
 
 async function start() {
   const isProd = process.env.NODE_ENV === 'production';
-  if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
+  if (!isProd && !process.env.VERCEL) {
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(/* @vite-ignore */ vitePkg);
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

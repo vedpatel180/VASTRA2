@@ -53,3 +53,26 @@ test('catalog includes all expected categories with active products', () => {
   }
   assert.ok(SEED_PRODUCTS.length >= 19, `Expected expanded catalog, got ${SEED_PRODUCTS.length}`);
 });
+
+test('all hero images, studio assets, favicon, and vercel static exclusions are intact', () => {
+  const homeViewSource = fs.readFileSync(path.resolve(process.cwd(), 'src/views/HomeView.tsx'), 'utf8');
+  const referencedImages = Array.from(homeViewSource.matchAll(/\/images\/[a-zA-Z0-9._-]+/g)).map((m) => m[0]);
+  assert.ok(referencedImages.length >= 10, 'Expected hero and collection images in HomeView');
+
+  for (const imageUrl of new Set(referencedImages)) {
+    const diskPath = path.resolve(process.cwd(), 'public', imageUrl.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing HomeView image on disk: ${diskPath}`);
+  }
+
+  const faviconPath = path.resolve(process.cwd(), 'public/favicon.svg');
+  assert.ok(fs.existsSync(faviconPath), 'Missing public/favicon.svg');
+
+  const vercelConfig = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8')) as {
+    rewrites?: Array<{ source: string; destination: string }>;
+  };
+  const spaRewrite = vercelConfig.rewrites?.find((r) => r.destination === '/index.html');
+  assert.ok(spaRewrite, 'Expected SPA catch-all rewrite in vercel.json');
+  assert.ok(spaRewrite.source.includes('images/'), 'SPA rewrite must exclude /images/ paths');
+  assert.ok(spaRewrite.source.includes('assets/'), 'SPA rewrite must exclude /assets/ paths');
+  assert.ok(spaRewrite.source.includes('favicon'), 'SPA rewrite must exclude favicon paths');
+});

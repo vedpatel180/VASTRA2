@@ -8,11 +8,6 @@ import {
   type WardrobeTagResponse,
 } from './aiGrounding';
 import { getAuthToken } from './api';
-import {
-  deleteWardrobeItemFromFirestore,
-  recordAiConsentInFirestore,
-  updateWardrobeItemInFirestore,
-} from './firebaseAiDb';
 
 const GUEST_SESSION_KEY = 'vastra_ai_guest_session_v1';
 
@@ -88,7 +83,7 @@ export async function runVisualSearch(params: {
   userId?: string | null;
 }): Promise<VisualSearchResponse> {
   if (params.consentGranted) {
-    void recordAiConsentInFirestore('visual_search').catch(() => undefined);
+    void import('./firebaseAiDb').then((m) => m.recordAiConsentInFirestore('visual_search')).catch(() => undefined);
   }
   return postAiApi<VisualSearchResponse>('/api/ai/visual-search', {
     imageBase64: params.imageBase64,
@@ -104,7 +99,7 @@ export async function tagWardrobePhoto(params: {
   userId?: string | null;
 }): Promise<WardrobeTagResponse> {
   if (params.consentGranted) {
-    void recordAiConsentInFirestore('wardrobe_tag').catch(() => undefined);
+    void import('./firebaseAiDb').then((m) => m.recordAiConsentInFirestore('wardrobe_tag')).catch(() => undefined);
   }
   return postAiApi<WardrobeTagResponse>('/api/ai/wardrobe-tag', {
     imageBase64: params.imageBase64,
@@ -118,6 +113,7 @@ export async function updateWardrobeItemTags(params: {
   tags: Omit<WardrobeTagData, 'materialHint'>;
   userId?: string | null;
 }): Promise<{ updated: boolean; itemId: string }> {
+  const { updateWardrobeItemInFirestore } = await import('./firebaseAiDb');
   const updated = await updateWardrobeItemInFirestore(params.itemId, params.tags);
   return { updated, itemId: params.itemId };
 }
@@ -126,6 +122,7 @@ export async function deleteWardrobeItem(params: {
   itemId: string;
   userId?: string | null;
 }): Promise<{ deleted: boolean; itemId: string }> {
+  const { deleteWardrobeItemFromFirestore } = await import('./firebaseAiDb');
   const deleted = await deleteWardrobeItemFromFirestore(params.itemId);
   return { deleted, itemId: params.itemId };
 }
