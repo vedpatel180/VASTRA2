@@ -1,4 +1,4 @@
-import type { CartItem, EmailDeliveryInfo, Order, Product, Review, UserProfile } from '../types';
+import type { CartItem, Coupon, EmailDeliveryInfo, Order, Product, Review, UserProfile } from '../types';
 
 // Auth bearer token is kept strictly in JS memory (never written to localStorage/sessionStorage)
 let authToken: string | null = null;
@@ -53,7 +53,7 @@ export const api = {
       shippingCents: number;
       taxCents: number;
       totalCents: number;
-      coupon?: { code: string; description: string };
+      coupon?: Coupon;
       error?: string;
     }>('/api/coupons/validate', {
       method: 'POST',

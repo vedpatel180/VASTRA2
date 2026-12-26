@@ -167,7 +167,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   const [cDesc, setCDesc] = useState('');
   const [cType, setCType] = useState<'percent' | 'fixed'>('percent');
   const [cValue, setCValue] = useState('15');
-  const [cMin, setCMin] = useState('200');
+  const [cMin, setCMin] = useState('20');
 
   const compactInput =
     'h-10 border border-[#262421] bg-[#0C0C0B] px-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A] focus:border-[#C7A683] focus:outline-none';

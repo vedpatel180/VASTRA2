@@ -156,6 +156,13 @@ export function loadStore(): StoreData {
             }
           }
         }
+        const existingCouponCodes = new Set((parsed.coupons || []).map((c) => c.code));
+        for (const seedCoupon of SEED_COUPONS) {
+          if (!existingCouponCodes.has(seedCoupon.code)) {
+            parsed.coupons.push(structuredClone(seedCoupon));
+            changed = true;
+          }
+        }
         for (const ord of parsed.orders) {
           for (const item of ord.items) {
             const nextImg = migrateImageUrl(item.image);

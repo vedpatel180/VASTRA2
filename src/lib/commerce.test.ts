@@ -129,6 +129,38 @@ test('validateCoupon rejects expired coupons', () => {
   assert.equal(result.discountCents, 0);
 });
 
+test('low-minimum coupons apply cleanly on single-item orders ($34+)', () => {
+  const hatProduct: Product = {
+    ...sampleProducts[1],
+    id: 'p-hat',
+    name: 'Classic Hat',
+    priceCents: 3400,
+    variants: [{ id: 'v-hat', colorName: 'Black', colorHex: '#111111', size: 'OS', stock: 5, lowStockThreshold: 2 }],
+  };
+  const lowThresholdCoupons: Coupon[] = [
+    { code: 'VASTRA10', description: '10% off orders over $20', discountType: 'percent', discountValue: 10, minOrderCents: 2000, active: true, usageCount: 0 },
+    { code: 'WELCOME15', description: '15% off any order', discountType: 'percent', discountValue: 15, minOrderCents: 0, maxDiscountCents: 3000, active: true, usageCount: 0 },
+  ];
+  const withVastra10 = calculateOrderTotals(
+    [{ productId: 'p-hat', variantId: 'v-hat', quantity: 1 }],
+    [hatProduct],
+    'VASTRA10',
+    lowThresholdCoupons,
+  );
+  assert.equal(withVastra10.couponError, null);
+  assert.equal(withVastra10.appliedCoupon?.code, 'VASTRA10');
+  assert.equal(withVastra10.discountCents, 340);
+
+  const withWelcome15 = calculateOrderTotals(
+    [{ productId: 'p-hat', variantId: 'v-hat', quantity: 1 }],
+    [hatProduct],
+    'WELCOME15',
+    lowThresholdCoupons,
+  );
+  assert.equal(withWelcome15.couponError, null);
+  assert.equal(withWelcome15.discountCents, 510);
+});
+
 test('filterAndSortProducts filters by sale and sorts by price ascending', () => {
   const sale = filterAndSortProducts(sampleProducts, { isSale: true });
   assert.equal(sale.length, 1);

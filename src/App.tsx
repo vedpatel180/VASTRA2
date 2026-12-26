@@ -53,9 +53,9 @@ function RouteFallback() {
 }
 
 const CLIENT_COUPONS: Coupon[] = [
-  { code: 'VASTRA10', description: '10% off orders over $250', discountType: 'percent', discountValue: 10, minOrderCents: 25000, active: true, usageCount: 0 },
-  { code: 'ATELIER50', description: '$50 off orders over $500', discountType: 'fixed', discountValue: 5000, minOrderCents: 50000, active: true, usageCount: 0 },
-  { code: 'WELCOME15', description: '15% off orders over $200', discountType: 'percent', discountValue: 15, minOrderCents: 20000, maxDiscountCents: 15000, active: true, usageCount: 0 },
+  { code: 'VASTRA10', description: '10% off orders over $20', discountType: 'percent', discountValue: 10, minOrderCents: 2000, active: true, usageCount: 0 },
+  { code: 'ATELIER50', description: '$15 off orders over $35', discountType: 'fixed', discountValue: 1500, minOrderCents: 3500, active: true, usageCount: 0 },
+  { code: 'WELCOME15', description: '15% off any order (max $30 off)', discountType: 'percent', discountValue: 15, minOrderCents: 0, maxDiscountCents: 3000, active: true, usageCount: 0 },
 ];
 
 const CART_KEY = 'vastra_cart_v1';
@@ -93,6 +93,7 @@ export default function App() {
   const [wishlist, setWishlist] = useState<string[]>(() => readJson(WISHLIST_KEY, []));
   const [recentIds, setRecentIds] = useState<string[]>(() => readJson(RECENT_KEY, []));
   const [couponCode, setCouponCode] = useState('');
+  const [customCoupons, setCustomCoupons] = useState<Coupon[]>([]);
 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [userOrders, setUserOrders] = useState<Order[]>([]);
@@ -190,9 +191,33 @@ export default function App() {
     return list;
   }, [cart, products]);
 
+  const availableCoupons = useMemo(() => {
+    const byCode = new Map(CLIENT_COUPONS.map((c) => [c.code.toUpperCase(), c]));
+    for (const c of customCoupons) byCode.set(c.code.toUpperCase(), c);
+    return Array.from(byCode.values());
+  }, [customCoupons]);
+
   const pricing = useMemo(
-    () => calculateOrderTotals(cart, products, couponCode, CLIENT_COUPONS),
-    [cart, products, couponCode],
+    () => calculateOrderTotals(cart, products, couponCode, availableCoupons),
+    [cart, products, couponCode, availableCoupons],
+  );
+
+  const handleApplyCoupon = useCallback(
+    async (rawCode: string) => {
+      const code = rawCode.trim().toUpperCase();
+      setCouponCode(code);
+      if (!code) return;
+      if (availableCoupons.some((c) => c.code.toUpperCase() === code)) return;
+      try {
+        const res = await api.validateCoupon(code, cart);
+        if (res.coupon) {
+          setCustomCoupons((prev) => [...prev.filter((c) => c.code.toUpperCase() !== code), res.coupon!]);
+        }
+      } catch {
+        // ignore network error; fallback handled by calculateOrderTotals
+      }
+    },
+    [availableCoupons, cart],
   );
 
   const recentlyViewed = useMemo(
@@ -389,7 +414,7 @@ export default function App() {
                 pricing={pricing}
                 user={user}
                 couponCode={couponCode}
-                onApplyCoupon={(code) => setCouponCode(code.trim().toUpperCase())}
+                onApplyCoupon={(code) => void handleApplyCoupon(code)}
                 onOrderConfirmed={handleOrderConfirmed}
                 onReturnToShop={() => navigate('shop')}
               />

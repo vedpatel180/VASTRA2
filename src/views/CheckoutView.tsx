@@ -83,7 +83,7 @@ export function CheckoutView({
           country,
         },
         items: items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })),
-        couponCode: couponCode || undefined,
+        couponCode: pricing.appliedCoupon ? pricing.appliedCoupon.code : undefined,
         paymentMethod,
         notes,
       });
@@ -292,23 +292,46 @@ export function CheckoutView({
 
             <div className="mt-5 border-t border-[#262421] pt-5">
               <label htmlFor="chk-coupon" className="block text-xs text-[#A49E95]">
-                Promo code (try <span className="font-mono text-[#C7A683]">VASTRA10</span> or <span className="font-mono text-[#C7A683]">ATELIER50</span>)
+                Promo code (try <span className="font-mono text-[#C7A683]">WELCOME15</span>, <span className="font-mono text-[#C7A683]">VASTRA10</span>, or <span className="font-mono text-[#C7A683]">ATELIER50</span>)
               </label>
               <div className="mt-2 flex gap-2">
                 <input
                   id="chk-coupon"
                   value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    const next = e.target.value.toUpperCase();
+                    setCouponInput(next);
+                    if (error) setError('');
+                    if (!next.trim() && couponCode) {
+                      onApplyCoupon('');
+                    }
+                  }}
                   placeholder="Enter code"
                   className="h-10 flex-1 border border-[#262421] bg-[#0C0C0B] px-3 font-mono text-xs uppercase text-[#F5F2EC] placeholder:text-[#8C857A]"
                 />
                 <button
                   type="button"
-                  onClick={() => onApplyCoupon(couponInput)}
+                  onClick={() => {
+                    if (error) setError('');
+                    onApplyCoupon(couponInput);
+                  }}
                   className="h-10 border border-[#F5F2EC] px-4 text-xs font-medium text-[#F5F2EC] transition-colors hover:bg-[#F5F2EC] hover:text-[#0C0C0B]"
                 >
                   Apply
                 </button>
+                {(couponCode || couponInput) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCouponInput('');
+                      if (error) setError('');
+                      onApplyCoupon('');
+                    }}
+                    className="h-10 border border-[#262421] px-3 text-xs text-[#A49E95] transition-colors hover:border-[#C7A683] hover:text-[#F5F2EC]"
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
               {pricing.appliedCoupon && (
                 <p className="mt-2 flex items-center gap-1.5 text-xs text-[#C7A683]">
@@ -316,7 +339,11 @@ export function CheckoutView({
                   <span>{pricing.appliedCoupon.code} applied — {pricing.appliedCoupon.description}</span>
                 </p>
               )}
-              {pricing.couponError && <p className="mt-2 text-xs text-[#E07A7A]">{pricing.couponError}</p>}
+              {pricing.couponError && (
+                <p className="mt-2 text-xs text-[#A49E95]">
+                  {pricing.couponError} You can still place your order without a discount or clear the code.
+                </p>
+              )}
             </div>
 
             <dl className="mt-5 space-y-2 border-t border-[#262421] pt-5 text-sm">

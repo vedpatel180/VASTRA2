@@ -231,7 +231,16 @@ app.post('/api/coupons/validate', (req, res) => {
     taxCents: totals.taxCents,
     totalCents: totals.totalCents,
     coupon: totals.appliedCoupon
-      ? { code: totals.appliedCoupon.code, description: totals.appliedCoupon.description }
+      ? {
+          code: totals.appliedCoupon.code,
+          description: totals.appliedCoupon.description,
+          discountType: totals.appliedCoupon.discountType,
+          discountValue: totals.appliedCoupon.discountValue,
+          minOrderCents: totals.appliedCoupon.minOrderCents,
+          maxDiscountCents: totals.appliedCoupon.maxDiscountCents,
+          active: totals.appliedCoupon.active,
+          usageCount: totals.appliedCoupon.usageCount,
+        }
       : undefined,
     error: totals.couponError ?? undefined,
   });
