@@ -24,7 +24,7 @@ import {
   toPublicProfile,
 } from './server/store.ts';
 import { isSmtpConfigured, sendOrderActionEmail, sendOrderConfirmationEmail } from './server/email.ts';
-import { firebaseAdminAuth } from './server/firebase-admin.ts';
+import { firebaseAdminAuth, FirebaseTokenError } from './server/firebase-admin.ts';
 import {
   AiBackendError,
   runCatalogChatAi,
@@ -818,6 +818,10 @@ app.post('/api/auth/firebase-session', rateLimit(20, 60_000), async (req, res) =
     res.json({ token, user: toPublicProfile(user) });
   } catch (err) {
     console.error('Firebase token verification failed:', err);
+    if (err instanceof FirebaseTokenError && err.isTransient) {
+      res.status(503).json({ error: err.message });
+      return;
+    }
     res.status(401).json({ error: 'Invalid or expired sign-in token.' });
   }
 });
