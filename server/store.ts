@@ -89,7 +89,7 @@ function createInitialStore(): StoreData {
         action: 'Catalog Initialized',
         entityType: 'catalog',
         entityId: 'vastra-aw26',
-        details: 'Loaded 13 curated garments, 3 active coupons, and initial order history.',
+        details: 'Loaded 19 curated garments, 3 active coupons, and initial order history.',
         createdAt: new Date().toISOString(),
       },
     ],
@@ -132,6 +132,10 @@ export function loadStore(): StoreData {
               prod.images = [...seed.images];
               changed = true;
             }
+            if (seed.objectPosition && prod.objectPosition !== seed.objectPosition) {
+              prod.objectPosition = seed.objectPosition;
+              changed = true;
+            }
           }
         }
         const seedCouponsByCode = new Map(SEED_COUPONS.map((c) => [c.code, c]));
@@ -157,6 +161,12 @@ export function loadStore(): StoreData {
             const nextImg = migrateImageUrl(item.image);
             if (nextImg !== item.image) {
               item.image = nextImg;
+              changed = true;
+            }
+            const seedProd = seedById.get(item.productId);
+            if (seedProd && seedProd.images[0] && item.image !== seedProd.images[0]) {
+              item.image = seedProd.images[0];
+              item.objectPosition = seedProd.objectPosition;
               changed = true;
             }
           }

@@ -210,7 +210,7 @@ export function Header({
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-10 flex h-full w-full max-w-sm flex-col justify-between border-l border-[#262421] bg-[#141413] p-6 text-[#F5F2EC] sm:p-8"
+              className="relative z-10 flex h-full w-full max-w-sm flex-col overflow-y-auto border-l border-[#262421] bg-[#141413] p-6 text-[#F5F2EC] sm:p-8"
             >
               <div>
                 <div className="flex items-center justify-between border-b border-[#262421] pb-5">
@@ -251,38 +251,6 @@ export function Header({
                     </button>
                   ))}
                 </nav>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 border-t border-[#262421] pt-5">
-                <label className="block text-[11px] text-[#A49E95]">
-                  <span>{tr.language}</span>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                    className="mt-1.5 h-10 w-full border border-[#262421] bg-[#0C0C0B] px-2.5 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
-                  >
-                    {LANGUAGES.map((l) => (
-                      <option key={l.code} value={l.code}>
-                        {l.nativeLabel}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="block text-[11px] text-[#A49E95]">
-                  <span>{tr.currency}</span>
-                  <select
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
-                    className="mt-1.5 h-10 w-full border border-[#262421] bg-[#0C0C0B] px-2.5 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
-                  >
-                    {CURRENCY_LIST.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code} ({c.symbol})
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
             </motion.aside>
           </div>

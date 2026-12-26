@@ -348,11 +348,25 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
             </div>
             <input required value={pFabric} onChange={(e) => setPFabric(e.target.value)} placeholder="Fabric composition" className={`${compactInput} w-full`} />
             <select value={pImage} onChange={(e) => setPImage(e.target.value)} className={`${compactInput} w-full`}>
-              <option value="/images/product_cashmere_overcoat_1798097181092.jpg">Studio: Charcoal Overcoat</option>
-              <option value="/images/product_ivory_silk_shirt_1798097181511.jpg">Studio: Ivory Silk Shirt</option>
-              <option value="/images/product_olive_trench_1798097182540.jpg">Studio: Olive Trench</option>
-              <option value="/images/product_champagne_dress_1798097181885.jpg">Studio: Champagne Satin Gown</option>
-              <option value="/images/product_linen_blazer_1798097183077.jpg">Studio: Linen Blazer</option>
+              <option value="/images/product_cashmere_overcoat_1798097181092.jpg">Outerwear: Charcoal Cashmere Coat</option>
+              <option value="/images/product_olive_trench_1798097182540.jpg">Outerwear: Olive Gabardine Trench</option>
+              <option value="/images/product_kael_wool_overcoat.jpg">Outerwear: Men&apos;s Charcoal Wool Overcoat</option>
+              <option value="/images/product_lina_ivory_trench.jpg">Outerwear: Chalk Ivory Trench</option>
+              <option value="/images/product_ivory_silk_shirt_1798097181511.jpg">Shirts: Ivory Silk Shirt</option>
+              <option value="/images/hero_slide_silk_dark_1798175660382.jpg">Shirts: Champagne Cowl-Neck Silk Blouse</option>
+              <option value="/images/hero_editorial_portrait_dark_1798100555206.jpg">Shirts: Raw Ivory Draped Blouse</option>
+              <option value="/images/product_champagne_dress_1798097181885.jpg">Dresses: Champagne Satin Gown</option>
+              <option value="/images/product_obsidian_dress_1798268976934.jpg">Dresses: Obsidian Silk Midi Dress</option>
+              <option value="/images/product_linen_blazer_1798097183077.jpg">Tailoring: Warm Sand Linen Blazer</option>
+              <option value="/images/product_charcoal_blazer_1798268978307.jpg">Tailoring: Charcoal Double-Breasted Blazer</option>
+              <option value="/images/product_taupe_trousers_1798268978405.jpg">Trousers: Stone-Taupe Pleated Trousers</option>
+              <option value="/images/product_merino_polo_1798268978058.jpg">Knitwear: Graphite Merino Knit Polo</option>
+              <option value="/images/product_cashmere_sweater_1798268978817.jpg">Knitwear: Oatmeal Cashmere Turtleneck</option>
+              <option value="/images/arrival_hat_dark_1798100554067.jpg">Accessories: Ivory Wool Fedora</option>
+              <option value="/images/arrival_wallet_dark_1798100556001.jpg">Accessories: Mini Clasp Wallet</option>
+              <option value="/images/arrival_belt_bag_dark_1798100556237.jpg">Accessories: Quilted Belt Bag</option>
+              <option value="/images/arrival_loafer_dark_1798100556921.jpg">Footwear: Ivory Tassel Loafers</option>
+              <option value="/images/product_chelsea_boot_1798268976705.jpg">Footwear: Espresso Chelsea Boots</option>
             </select>
             <textarea required minLength={10} rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} placeholder="Editorial description" className="w-full border border-[#262421] bg-[#0C0C0B] p-3 text-xs text-[#F5F2EC] placeholder:text-[#8C857A]" />
             <AdminDescriptionDraftPanel

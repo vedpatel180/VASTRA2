@@ -263,7 +263,7 @@ export function HomeView({
               role="region"
               aria-roledescription="carousel"
               aria-label="Featured seasonal lookbook"
-              className={`relative mx-auto h-[440px] w-full max-w-[460px] touch-pan-y select-none overflow-hidden sm:h-[540px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[580px] lg:max-w-none ${
+              className={`relative mx-auto h-[440px] w-full max-w-[460px] touch-pan-y select-none overflow-hidden bg-[#0C0C0B] sm:h-[540px] lg:absolute lg:bottom-0 lg:h-[680px] lg:w-[580px] lg:max-w-none ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               } ${isRtl ? 'lg:left-0' : 'lg:right-0'}`}
             >
