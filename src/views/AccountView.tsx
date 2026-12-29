@@ -11,6 +11,9 @@ import { useLocale } from '../lib/locale-context';
 import { downloadOrderReceiptWithSaveDialog } from '../lib/receipt';
 import type { Order, UserProfile } from '../types';
 
+import { useEffect } from 'react';
+import { AuctionAccountPanel, type AuctionSubTab } from '../components/AuctionAccountPanel';
+
 const WardrobePanel = lazyWithRetry(() =>
   import('../components/WardrobePanel').then((m) => ({ default: m.WardrobePanel })),
 );
@@ -18,23 +21,31 @@ const WardrobePanel = lazyWithRetry(() =>
 interface AccountViewProps {
   user: UserProfile | null;
   orders: Order[];
+  initialTab?: 'orders' | 'auctions' | 'notifications' | 'wardrobe' | 'profile' | 'addresses';
+  initialAuctionSubTab?: AuctionSubTab;
   onAuthenticated: (user: UserProfile, token: string) => void;
   onUserUpdated: (user: UserProfile) => void;
   onOrderUpdated?: (order: Order) => void;
+  onOrderCreated?: (order: Order) => void;
   onLogout: () => void;
   onOpenWishlist: () => void;
   onOpenWardrobe?: () => void;
+  onOpenAuction?: (auctionId: string) => void;
 }
 
 export function AccountView({
   user,
   orders,
+  initialTab = 'orders',
+  initialAuctionSubTab = 'bids',
   onAuthenticated,
   onUserUpdated,
   onOrderUpdated,
+  onOrderCreated,
   onLogout,
   onOpenWishlist,
   onOpenWardrobe,
+  onOpenAuction,
 }: AccountViewProps) {
   const { currency, money } = useLocale();
   const [authMode, setAuthMode] = useState<'login' | 'phone' | 'register'>('login');
@@ -46,8 +57,30 @@ export function AccountView({
   const [googleError, setGoogleError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const [tab, setTab] = useState<'orders' | 'wardrobe' | 'profile' | 'addresses'>('orders');
+  const [tab, setTab] = useState<'orders' | 'auctions' | 'notifications' | 'wardrobe' | 'profile' | 'addresses'>(initialTab);
+  const [auctionUnreadCount, setAuctionUnreadCount] = useState(0);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (!user) {
+      setAuctionUnreadCount(0);
+      return;
+    }
+    let active = true;
+    void api
+      .getNotifications()
+      .then((res) => {
+        if (active) setAuctionUnreadCount(res.unreadCount);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user]);
   const [profName, setProfName] = useState(user?.fullName || '');
   const [profPhone, setProfPhone] = useState(user?.phone || '');
   const [notifOrders, setNotifOrders] = useState(user?.notificationOrders ?? true);
@@ -343,9 +376,11 @@ export function AccountView({
         </div>
       </div>
 
-      <div className="mt-6 flex gap-6 border-b border-[#262421]">
+      <div className="mt-6 flex flex-wrap gap-6 border-b border-[#262421]">
         {[
           { id: 'orders', label: `Orders (${orders.length})` },
+          { id: 'auctions', label: 'Auctions' },
+          { id: 'notifications', label: `Alerts${auctionUnreadCount > 0 ? ` (${auctionUnreadCount})` : ''}` },
           { id: 'wardrobe', label: 'My wardrobe' },
           { id: 'profile', label: 'Profile & preferences' },
           { id: 'addresses', label: `Addresses (${user.addresses.length})` },
@@ -425,6 +460,19 @@ export function AccountView({
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {(tab === 'auctions' || tab === 'notifications') && (
+        <div className="mt-8">
+          <AuctionAccountPanel
+            user={user}
+            initialSubTab={tab === 'notifications' ? 'notifications' : initialAuctionSubTab}
+            onOpenAuction={(id) => onOpenAuction?.(id)}
+            onOpenReceipt={(order) => setReceiptOrder(order)}
+            onOrderPaid={(order) => onOrderCreated?.(order)}
+            onUnreadCountChange={setAuctionUnreadCount}
+          />
         </div>
       )}
 

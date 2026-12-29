@@ -40,6 +40,7 @@ export function Header({
     { label: tr.navWomen, route: 'women' },
     { label: tr.navMen, route: 'men' },
     { label: tr.navCollections, route: 'collections' },
+    { label: tr.navAuctions, route: 'auctions' },
     { label: tr.navAbout, route: 'about' },
   ];
 

@@ -40,6 +40,7 @@ export interface TranslationStrings {
   navWomen: string;
   navMen: string;
   navCollections: string;
+  navAuctions: string;
   navAbout: string;
   searchLabel: string;
   bag: string;
@@ -84,6 +85,7 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navWomen: 'Women',
     navMen: 'Men',
     navCollections: 'Collections',
+    navAuctions: 'Auctions',
     navAbout: 'About',
     searchLabel: 'Search',
     bag: 'Bag',
@@ -127,6 +129,7 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navWomen: 'महिला',
     navMen: 'पुरुष',
     navCollections: 'कलेक्शन',
+    navAuctions: 'नीलामी',
     navAbout: 'हमारे बारे में',
     searchLabel: 'खोजें',
     bag: 'बैग',
@@ -170,6 +173,7 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navWomen: 'Femme',
     navMen: 'Homme',
     navCollections: 'Collections',
+    navAuctions: 'Enchères',
     navAbout: 'Maison',
     searchLabel: 'Chercher',
     bag: 'Panier',
@@ -213,6 +217,7 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navWomen: 'نساء',
     navMen: 'رجال',
     navCollections: 'المجموعات',
+    navAuctions: 'المزادات',
     navAbout: 'عن الدار',
     searchLabel: 'بحث',
     bag: 'الحقيبة',
@@ -256,6 +261,7 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navWomen: 'Donna',
     navMen: 'Uomo',
     navCollections: 'Collezioni',
+    navAuctions: 'Aste',
     navAbout: 'Atelier',
     searchLabel: 'Cerca',
     bag: 'Borsa',

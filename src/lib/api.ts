@@ -1,4 +1,21 @@
-import type { CartItem, Coupon, EmailDeliveryInfo, Order, Product, Review, UserProfile } from '../types';
+import type {
+  AuctionBidRecord,
+  AuctionCondition,
+  AuctionDashboardData,
+  AuctionFilterOptions,
+  AuctionListing,
+  AuctionNotification,
+  AuctionPaymentStatus,
+  AuctionReport,
+  CartItem,
+  Coupon,
+  EmailDeliveryInfo,
+  Order,
+  Product,
+  PublicAuctionListing,
+  Review,
+  UserProfile,
+} from '../types';
 
 // Auth bearer token is kept strictly in JS memory (never written to localStorage/sessionStorage)
 let authToken: string | null = null;
@@ -311,5 +328,158 @@ export const api = {
     request<{ request: import('../types').ReturnRequest }>(`/api/admin/returns/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
+    }, adminToken),
+
+  // ------------------------------------------------------------------
+  // Auction Marketplace
+  // ------------------------------------------------------------------
+  getAuctions: (filters?: AuctionFilterOptions) => {
+    const params = new URLSearchParams();
+    if (filters?.category && filters.category !== 'all') params.set('category', filters.category);
+    if (filters?.status && filters.status !== 'all') params.set('status', filters.status);
+    if (filters?.sort) params.set('sort', filters.sort);
+    if (filters?.query?.trim()) params.set('q', filters.query.trim());
+    if (filters?.minPriceCents != null && filters.minPriceCents > 0) {
+      params.set('minPrice', String(Math.round(filters.minPriceCents / 100)));
+    }
+    if (filters?.maxPriceCents != null && filters.maxPriceCents > 0) {
+      params.set('maxPrice', String(Math.round(filters.maxPriceCents / 100)));
+    }
+    const qs = params.toString();
+    return request<{ auctions: PublicAuctionListing[]; serverTime: string }>(
+      `/api/auctions${qs ? `?${qs}` : ''}`,
+    );
+  },
+  getAuction: (id: string) =>
+    request<{ auction: PublicAuctionListing; bids: AuctionBidRecord[]; serverTime: string }>(
+      `/api/auctions/${encodeURIComponent(id)}`,
+    ),
+  placeBid: (auctionId: string, amountCents: number) =>
+    request<{ auction: PublicAuctionListing; bid: AuctionBidRecord; bids: AuctionBidRecord[] }>(
+      `/api/auctions/${encodeURIComponent(auctionId)}/bids`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ amountCents }),
+      },
+    ),
+  createAuctionListing: (payload: {
+    title: string;
+    brand: string;
+    category: string;
+    size: string;
+    condition: AuctionCondition;
+    description: string;
+    fabric?: string;
+    color?: string;
+    origin?: string;
+    images: string[];
+    retailPriceCents?: number;
+    startingBidCents: number;
+    minIncrementCents: number;
+    durationHours: number;
+    reservePriceCents?: number | null;
+  }) =>
+    request<{ auction: PublicAuctionListing }>('/api/auctions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  reportAuction: (auctionId: string, reason: string) =>
+    request<{ report: AuctionReport }>(`/api/auctions/${encodeURIComponent(auctionId)}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  getMyAuctions: () => request<AuctionDashboardData>('/api/account/auctions'),
+  payAuction: (
+    auctionId: string,
+    payload: {
+      paymentMethod: 'card_sandbox' | 'upi_sandbox';
+      simulateFailure?: boolean;
+      shippingAddress: {
+        label: string;
+        recipientName: string;
+        phone: string;
+        line1: string;
+        line2?: string;
+        city: string;
+        state: string;
+        postalCode: string;
+        country: string;
+      };
+    },
+  ) =>
+    request<{ auction: PublicAuctionListing; order: Order }>(
+      `/api/auctions/${encodeURIComponent(auctionId)}/pay`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  // Notifications
+  getNotifications: () =>
+    request<{ notifications: AuctionNotification[]; unreadCount: number }>('/api/notifications'),
+  markNotificationRead: (id: string) =>
+    request<{ notification: AuctionNotification }>(`/api/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+    }),
+  markAllNotificationsRead: () =>
+    request<{ ok: boolean }>('/api/notifications/read-all', {
+      method: 'POST',
+    }),
+
+  // Admin: Auctions
+  getAdminAuctions: () =>
+    request<{
+      stats: {
+        totalListings: number;
+        liveCount: number;
+        pendingApprovalCount: number;
+        openReportsCount: number;
+        totalBids: number;
+        settledVolumeCents: number;
+      };
+      auctions: AuctionListing[];
+      bids: AuctionBidRecord[];
+      winners: Array<{
+        auctionId: string;
+        title: string;
+        winnerId: string | null | undefined;
+        winnerLabel: string | null | undefined;
+        winningBidCents: number;
+        paymentStatus: AuctionPaymentStatus;
+        paymentDeadline?: string | null;
+        paymentRef?: string | null;
+        orderNumber?: string | null;
+      }>;
+      reports: AuctionReport[];
+      transactions: Order[];
+      users: UserProfile[];
+    }>('/api/admin/auctions', {}, adminToken),
+  adminUpdateAuction: (
+    id: string,
+    payload: {
+      action?: 'approve' | 'reject' | 'remove' | 'edit';
+      rejectionReason?: string;
+      title?: string;
+      description?: string;
+      category?: string;
+      reservePriceCents?: number | null;
+      durationHours?: number;
+      paymentStatus?: AuctionPaymentStatus;
+    },
+  ) =>
+    request<{ auction: AuctionListing }>(`/api/admin/auctions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminUpdateAuctionReport: (reportId: string, status: 'open' | 'reviewed' | 'dismissed' | 'resolved') =>
+    request<{ report: AuctionReport }>(`/api/admin/auctions/reports/${encodeURIComponent(reportId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }, adminToken),
+  adminSetUserSuspended: (userId: string, suspended: boolean, reason?: string) =>
+    request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(userId)}/suspend`, {
+      method: 'PATCH',
+      body: JSON.stringify({ suspended, reason }),
     }, adminToken),
 };

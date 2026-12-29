@@ -48,6 +48,7 @@ import {
   getLowStockVariants,
   getRelatedProducts,
 } from './src/lib/commerce.ts';
+import { registerAuctionRoutes } from './server/auctions.ts';
 import type { Order, OrderItem, Product, Review } from './src/types.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -128,6 +129,12 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   }
   req.session = payload;
   next();
+}
+
+function extractOptionalUser(req: Request): SessionPayload | null {
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) return null;
+  return verifySessionToken(token);
 }
 
 function sanitizeImageUrl(url: string): string {
@@ -1592,6 +1599,17 @@ app.post('/api/admin/supabase/sync', requireAdmin, async (_req, res) => {
   );
   saveStore(store);
   res.json(result);
+});
+
+// ------------------------------------------------------------------
+// Live Auction Marketplace Routes
+// ------------------------------------------------------------------
+registerAuctionRoutes(app, {
+  requireUser,
+  requireAdmin,
+  extractOptionalUser,
+  sanitizeImageUrl,
+  rateLimit,
 });
 
 // Unknown API routes return clean JSON 404

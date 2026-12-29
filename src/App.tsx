@@ -32,6 +32,10 @@ import { AccountView } from './views/AccountView';
 import { HomeView } from './views/HomeView';
 
 const AdminView = lazyWithRetry(() => import('./views/AdminView').then((m) => ({ default: m.AdminView })));
+const AuctionsView = lazyWithRetry(() => import('./views/AuctionsView').then((m) => ({ default: m.AuctionsView })));
+const AuctionDetailView = lazyWithRetry(() =>
+  import('./views/AuctionDetailView').then((m) => ({ default: m.AuctionDetailView })),
+);
 const CatalogView = lazyWithRetry(() => import('./views/CatalogView').then((m) => ({ default: m.CatalogView })));
 const CheckoutView = lazyWithRetry(() => import('./views/CheckoutView').then((m) => ({ default: m.CheckoutView })));
 const OrderConfirmationView = lazyWithRetry(() =>
@@ -82,6 +86,9 @@ export default function App() {
   const [loadError, setLoadError] = useState('');
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedAuctionId, setSelectedAuctionId] = useState<string | null>(null);
+  const [accountInitialTab, setAccountInitialTab] = useState<'orders' | 'auctions' | 'notifications' | 'wardrobe' | 'profile' | 'addresses'>('orders');
+  const [accountAuctionSubTab, setAccountAuctionSubTab] = useState<'bids' | 'listings' | 'won' | 'sell' | 'notifications'>('bids');
   const [collectionFilter, setCollectionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -273,6 +280,19 @@ export default function App() {
     setSelectedProduct(product);
     setRecentIds((prev) => [product.id, ...prev.filter((id) => id !== product.id)].slice(0, 6));
     setRoute('product');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openAuction = useCallback((auctionId: string) => {
+    setSelectedAuctionId(auctionId);
+    setRoute('auction-detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const openSellAuction = useCallback(() => {
+    setAccountInitialTab('auctions');
+    setAccountAuctionSubTab('sell');
+    setRoute('account');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -470,18 +490,45 @@ export default function App() {
 
             {route === 'wardrobe' && <WardrobeView userId={user?.id ?? null} />}
 
+            {route === 'auctions' && (
+              <AuctionsView
+                isSignedIn={Boolean(user)}
+                onOpenAuction={openAuction}
+                onSellThroughAuction={openSellAuction}
+              />
+            )}
+
+            {route === 'auction-detail' && selectedAuctionId && (
+              <AuctionDetailView
+                auctionId={selectedAuctionId}
+                user={user}
+                onBack={() => navigate('auctions')}
+                onRequireSignIn={() => {
+                  setAccountInitialTab('orders');
+                  navigate('account');
+                }}
+                onNotify={showToast}
+              />
+            )}
+
             {route === 'account' && (
               <AccountView
                 user={user}
                 orders={userOrders}
+                initialTab={accountInitialTab}
+                initialAuctionSubTab={accountAuctionSubTab}
                 onAuthenticated={(u, t) => void handleAuthenticated(u, t)}
                 onUserUpdated={(u) => setUser(u)}
                 onOrderUpdated={(updated) =>
                   setUserOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))
                 }
+                onOrderCreated={(created) =>
+                  setUserOrders((prev) => (prev.some((o) => o.id === created.id) ? prev : [created, ...prev]))
+                }
                 onLogout={handleLogout}
                 onOpenWishlist={() => navigate('wishlist')}
                 onOpenWardrobe={() => navigate('wardrobe')}
+                onOpenAuction={openAuction}
               />
             )}
 

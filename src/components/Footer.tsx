@@ -102,6 +102,11 @@ export function Footer({ onNavigate, onOpenCookieSettings }: FooterProps) {
                   </button>
                 </li>
                 <li>
+                  <button type="button" onClick={() => onNavigate('auctions')} className="hover:text-[#F5F2EC]">
+                    {tr.navAuctions}
+                  </button>
+                </li>
+                <li>
                   <button type="button" onClick={() => onNavigate('sale')} className="hover:text-[#F5F2EC]">
                     Seasonal Archive
                   </button>

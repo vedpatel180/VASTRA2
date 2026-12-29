@@ -94,6 +94,8 @@ export interface UserProfile {
   notificationPromos: boolean;
   addresses: Address[];
   wishlist: string[];
+  suspended?: boolean;
+  suspensionReason?: string;
   createdAt: string;
 }
 
@@ -141,6 +143,8 @@ export interface Order {
   orderStatus: OrderStatus;
   trackingNumber?: string;
   notes?: string;
+  orderType?: 'standard' | 'auction';
+  auctionId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -219,6 +223,8 @@ export type PageRoute =
   | 'new-arrivals'
   | 'trending'
   | 'sale'
+  | 'auctions'
+  | 'auction-detail'
   | 'product'
   | 'wishlist'
   | 'wardrobe'
@@ -236,3 +242,138 @@ export type PageRoute =
   | 'privacy-policy'
   | 'terms'
   | 'not-found';
+
+export type AuctionStatus =
+  | 'pending_approval'
+  | 'scheduled'
+  | 'live'
+  | 'ended'
+  | 'sold'
+  | 'unsold'
+  | 'rejected'
+  | 'removed';
+
+export type AuctionCondition = 'New' | 'Like New' | 'Used';
+
+export type AuctionPaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'expired';
+
+export type AuctionNotificationType =
+  | 'bid_placed'
+  | 'outbid'
+  | 'auction_won'
+  | 'auction_lost'
+  | 'ending_soon'
+  | 'payment_success'
+  | 'payment_failed'
+  | 'listing_approved'
+  | 'listing_rejected'
+  | 'new_bid_received';
+
+export interface AuctionBidRecord {
+  id: string;
+  auctionId: string;
+  bidderId: string;
+  bidderLabel: string;
+  amountCents: number;
+  createdAt: string;
+  isCurrentUser?: boolean;
+}
+
+export interface AuctionListing {
+  id: string;
+  slug: string;
+  sellerId: string;
+  sellerName: string;
+  title: string;
+  brand: string;
+  category: string;
+  size: string;
+  condition: AuctionCondition;
+  description: string;
+  fabric?: string;
+  color?: string;
+  origin?: string;
+  images: string[];
+  objectPosition?: string;
+  retailPriceCents: number;
+  startingBidCents: number;
+  currentBidCents: number;
+  minIncrementCents: number;
+  reservePriceCents?: number | null;
+  hasReserve: boolean;
+  reserveMet: boolean;
+  startTime: string;
+  endTime: string;
+  durationHours: number;
+  status: AuctionStatus;
+  rejectionReason?: string;
+  bidCount: number;
+  bidderCount: number;
+  highestBidderId?: string | null;
+  highestBidderLabel?: string | null;
+  winnerId?: string | null;
+  winnerLabel?: string | null;
+  winningBidCents?: number | null;
+  paymentStatus: AuctionPaymentStatus;
+  paymentDeadline?: string | null;
+  paymentRef?: string | null;
+  orderId?: string | null;
+  orderNumber?: string | null;
+  endingSoonNotifiedFor?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicAuctionListing extends Omit<AuctionListing, 'reservePriceCents' | 'highestBidderId' | 'winnerId' | 'endingSoonNotifiedFor'> {
+  isSeller?: boolean;
+  isHighestBidder?: boolean;
+  isWinner?: boolean;
+  userHighestBidCents?: number | null;
+  userBidStatus?: 'winning' | 'outbid' | 'won' | 'lost' | null;
+}
+
+export interface AuctionReport {
+  id: string;
+  auctionId: string;
+  auctionTitle: string;
+  reporterId: string;
+  reporterEmail: string;
+  reason: string;
+  status: 'open' | 'reviewed' | 'dismissed' | 'resolved';
+  createdAt: string;
+}
+
+export interface AuctionNotification {
+  id: string;
+  userId: string;
+  type: AuctionNotificationType;
+  title: string;
+  message: string;
+  auctionId?: string;
+  auctionTitle?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface AuctionFilterOptions {
+  category?: string;
+  status?: 'all' | 'live' | 'scheduled' | 'ended';
+  minPriceCents?: number | null;
+  maxPriceCents?: number | null;
+  sort?: 'ending_soon' | 'highest_bid' | 'lowest_bid' | 'newest' | 'most_bids';
+  query?: string;
+}
+
+export interface AuctionDashboardData {
+  myBids: Array<{
+    auction: PublicAuctionListing;
+    myHighestBidCents: number;
+    status: 'winning' | 'outbid' | 'won' | 'lost';
+  }>;
+  myAuctions: PublicAuctionListing[];
+  wonAuctions: Array<{
+    auction: PublicAuctionListing;
+    order: Order | null;
+  }>;
+}
+

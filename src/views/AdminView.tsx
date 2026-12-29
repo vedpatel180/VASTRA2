@@ -2,6 +2,7 @@ import { ImagePlus, Link2, LogOut, Pencil, Plus, ShieldCheck, Trash2, Upload } f
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AdminDescriptionDraftPanel } from '../components/AdminDescriptionDraftPanel';
+import { AdminAuctionPanel } from '../components/AdminAuctionPanel';
 import { normalizeImageSrc, ProductImage } from '../components/ProductImage';
 import { api, getAdminToken, setAdminToken } from '../lib/api';
 import { useLocale } from '../lib/locale-context';
@@ -123,7 +124,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [data, setData] = useState<AdminData | null>(null);
-  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'coupons' | 'moderation' | 'logs'>('overview');
+  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'auctions' | 'coupons' | 'moderation' | 'logs'>('overview');
   const [feedback, setFeedback] = useState('');
   const [feedbackIsError, setFeedbackIsError] = useState(false);
 
@@ -462,6 +463,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
           { id: 'overview', label: 'Overview' },
           { id: 'products', label: `Products (${data.stats.productCount})` },
           { id: 'orders', label: `Orders (${data.stats.orderCount})` },
+          { id: 'auctions', label: 'Auctions' },
           { id: 'coupons', label: `Coupons (${data.coupons.length})` },
           { id: 'moderation', label: `Reviews & Support (${data.stats.openTickets + data.stats.pendingReturns})` },
           { id: 'logs', label: 'Audit log' },
@@ -1336,6 +1338,8 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
           </div>
         </div>
       )}
+
+      {tab === 'auctions' && <AdminAuctionPanel />}
 
       {tab === 'logs' && (
         <ul className="mt-8 divide-y divide-[#262421] border-y border-[#262421] text-xs">

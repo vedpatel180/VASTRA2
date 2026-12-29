@@ -2,6 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   Address,
+  AuctionBidRecord,
+  AuctionListing,
+  AuctionNotification,
+  AuctionReport,
   AuditLog,
   CartItem,
   Coupon,
@@ -13,6 +17,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../src/types.ts';
+import { createSeedAuctions } from './auction-seed.ts';
 import {
   SEED_COUPONS,
   SEED_ORDERS,
@@ -34,6 +39,8 @@ export interface StoredUser {
   addresses: Address[];
   wishlist: string[];
   cart: CartItem[];
+  suspended?: boolean;
+  suspensionReason?: string;
   createdAt: string;
 }
 
@@ -58,6 +65,10 @@ export interface StoreData {
   auditLogs: AuditLog[];
   adminCredentialHash: string | null;
   orderCounter: number;
+  auctions: AuctionListing[];
+  auctionBids: AuctionBidRecord[];
+  auctionNotifications: AuctionNotification[];
+  auctionReports: AuctionReport[];
 }
 
 const DATA_DIR = process.env.VERCEL
@@ -95,6 +106,15 @@ function createInitialStore(): StoreData {
     ],
     adminCredentialHash: null,
     orderCounter: 1044,
+    ...(() => {
+      const seeded = createSeedAuctions();
+      return {
+        auctions: seeded.auctions,
+        auctionBids: seeded.bids,
+        auctionNotifications: [],
+        auctionReports: [],
+      };
+    })(),
   };
 }
 
@@ -185,6 +205,24 @@ export function loadStore(): StoreData {
             changed = true;
           }
         }
+        if (!Array.isArray(parsed.auctions) || parsed.auctions.length === 0) {
+          const seeded = createSeedAuctions();
+          parsed.auctions = seeded.auctions;
+          parsed.auctionBids = seeded.bids;
+          changed = true;
+        }
+        if (!Array.isArray(parsed.auctionBids)) {
+          parsed.auctionBids = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.auctionNotifications)) {
+          parsed.auctionNotifications = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.auctionReports)) {
+          parsed.auctionReports = [];
+          changed = true;
+        }
         memoryStore = parsed;
         if (changed) saveStore(memoryStore);
         return memoryStore;
@@ -224,6 +262,8 @@ export function toPublicProfile(user: StoredUser): UserProfile {
     notificationPromos: user.notificationPromos,
     addresses: user.addresses,
     wishlist: user.wishlist,
+    suspended: Boolean(user.suspended),
+    suspensionReason: user.suspensionReason,
     createdAt: user.createdAt,
   };
 }
