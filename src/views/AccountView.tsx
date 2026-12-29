@@ -13,6 +13,7 @@ import type { Order, UserProfile } from '../types';
 
 import { useEffect } from 'react';
 import { AuctionAccountPanel, type AuctionSubTab } from '../components/AuctionAccountPanel';
+import { CommunityAccountPanel } from '../components/CommunityAccountPanel';
 
 const WardrobePanel = lazyWithRetry(() =>
   import('../components/WardrobePanel').then((m) => ({ default: m.WardrobePanel })),
@@ -21,7 +22,7 @@ const WardrobePanel = lazyWithRetry(() =>
 interface AccountViewProps {
   user: UserProfile | null;
   orders: Order[];
-  initialTab?: 'orders' | 'auctions' | 'notifications' | 'wardrobe' | 'profile' | 'addresses';
+  initialTab?: 'orders' | 'auctions' | 'battle' | 'swap' | 'notifications' | 'wardrobe' | 'profile' | 'addresses';
   initialAuctionSubTab?: AuctionSubTab;
   onAuthenticated: (user: UserProfile, token: string) => void;
   onUserUpdated: (user: UserProfile) => void;
@@ -31,6 +32,10 @@ interface AccountViewProps {
   onOpenWishlist: () => void;
   onOpenWardrobe?: () => void;
   onOpenAuction?: (auctionId: string) => void;
+  onOpenBattle?: (battleId: string) => void;
+  onOpenSwap?: (listingId: string) => void;
+  onGoToBattleHome?: () => void;
+  onGoToSwapHome?: () => void;
 }
 
 export function AccountView({
@@ -46,6 +51,10 @@ export function AccountView({
   onOpenWishlist,
   onOpenWardrobe,
   onOpenAuction,
+  onOpenBattle,
+  onOpenSwap,
+  onGoToBattleHome,
+  onGoToSwapHome,
 }: AccountViewProps) {
   const { currency, money } = useLocale();
   const [authMode, setAuthMode] = useState<'login' | 'phone' | 'register'>('login');
@@ -57,7 +66,7 @@ export function AccountView({
   const [googleError, setGoogleError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const [tab, setTab] = useState<'orders' | 'auctions' | 'notifications' | 'wardrobe' | 'profile' | 'addresses'>(initialTab);
+  const [tab, setTab] = useState<'orders' | 'auctions' | 'battle' | 'swap' | 'notifications' | 'wardrobe' | 'profile' | 'addresses'>(initialTab);
   const [auctionUnreadCount, setAuctionUnreadCount] = useState(0);
   const [receiptOrder, setReceiptOrder] = useState<Order | null>(null);
 
@@ -380,6 +389,8 @@ export function AccountView({
         {[
           { id: 'orders', label: `Orders (${orders.length})` },
           { id: 'auctions', label: 'Auctions' },
+          { id: 'battle', label: 'Fashion Battle' },
+          { id: 'swap', label: 'Fashion Swap' },
           { id: 'notifications', label: `Alerts${auctionUnreadCount > 0 ? ` (${auctionUnreadCount})` : ''}` },
           { id: 'wardrobe', label: 'My wardrobe' },
           { id: 'profile', label: 'Profile & preferences' },
@@ -579,6 +590,19 @@ export function AccountView({
               Save address
             </button>
           </form>
+        </div>
+      )}
+
+      {(tab === 'battle' || tab === 'swap') && (
+        <div className="mt-8">
+          <CommunityAccountPanel
+            mode={tab}
+            currentUserId={user.id}
+            onOpenBattle={(id) => onOpenBattle?.(id)}
+            onOpenSwap={(id) => onOpenSwap?.(id)}
+            onGoToBattleHome={() => onGoToBattleHome?.()}
+            onGoToSwapHome={() => onGoToSwapHome?.()}
+          />
         </div>
       )}
 

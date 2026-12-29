@@ -7,17 +7,30 @@ import type {
   AuctionNotification,
   AuctionReport,
   AuditLog,
+  BattleEntry,
+  BattleResultRecord,
+  BattleVoteRecord,
   CartItem,
+  CommunityNotification,
+  CommunityReport,
   Coupon,
+  FashionBattle,
   Order,
   Product,
   ReturnRequest,
   Review,
   SupportRequest,
+  SwapListing,
+  SwapMessage,
+  SwapRequest,
+  SwapReview,
+  SwapTransaction,
   UserProfile,
+  UserReward,
   UserRole,
 } from '../src/types.ts';
 import { createSeedAuctions } from './auction-seed.ts';
+import { createSeedCommunityData } from './fashion-community-seed.ts';
 import {
   SEED_COUPONS,
   SEED_ORDERS,
@@ -69,6 +82,18 @@ export interface StoreData {
   auctionBids: AuctionBidRecord[];
   auctionNotifications: AuctionNotification[];
   auctionReports: AuctionReport[];
+  battles: FashionBattle[];
+  battleEntries: BattleEntry[];
+  battleVotes: BattleVoteRecord[];
+  battleResults: BattleResultRecord[];
+  userRewards: UserReward[];
+  swapListings: SwapListing[];
+  swapRequests: SwapRequest[];
+  swapMessages: SwapMessage[];
+  swapTransactions: SwapTransaction[];
+  swapReviews: SwapReview[];
+  communityNotifications: CommunityNotification[];
+  communityReports: CommunityReport[];
 }
 
 const DATA_DIR = process.env.VERCEL
@@ -113,6 +138,23 @@ function createInitialStore(): StoreData {
         auctionBids: seeded.bids,
         auctionNotifications: [],
         auctionReports: [],
+      };
+    })(),
+    ...(() => {
+      const community = createSeedCommunityData();
+      return {
+        battles: community.battles,
+        battleEntries: community.battleEntries,
+        battleVotes: [],
+        battleResults: community.battleResults,
+        userRewards: community.userRewards,
+        swapListings: community.swapListings,
+        swapRequests: [],
+        swapMessages: [],
+        swapTransactions: community.swapTransactions,
+        swapReviews: community.swapReviews,
+        communityNotifications: [],
+        communityReports: [],
       };
     })(),
   };
@@ -221,6 +263,61 @@ export function loadStore(): StoreData {
         }
         if (!Array.isArray(parsed.auctionReports)) {
           parsed.auctionReports = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.battles) || parsed.battles.length === 0) {
+          const community = createSeedCommunityData();
+          parsed.battles = community.battles;
+          parsed.battleEntries = community.battleEntries;
+          parsed.battleResults = community.battleResults;
+          parsed.userRewards = community.userRewards;
+          changed = true;
+        }
+        if (!Array.isArray(parsed.battleEntries)) {
+          parsed.battleEntries = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.battleVotes)) {
+          parsed.battleVotes = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.battleResults)) {
+          parsed.battleResults = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.userRewards)) {
+          parsed.userRewards = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.swapListings) || parsed.swapListings.length === 0) {
+          const community = createSeedCommunityData();
+          parsed.swapListings = community.swapListings;
+          parsed.swapTransactions = community.swapTransactions;
+          parsed.swapReviews = community.swapReviews;
+          changed = true;
+        }
+        if (!Array.isArray(parsed.swapRequests)) {
+          parsed.swapRequests = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.swapMessages)) {
+          parsed.swapMessages = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.swapTransactions)) {
+          parsed.swapTransactions = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.swapReviews)) {
+          parsed.swapReviews = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.communityNotifications)) {
+          parsed.communityNotifications = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.communityReports)) {
+          parsed.communityReports = [];
           changed = true;
         }
         memoryStore = parsed;

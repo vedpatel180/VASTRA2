@@ -7,14 +7,32 @@ import type {
   AuctionNotification,
   AuctionPaymentStatus,
   AuctionReport,
+  BattleDashboardData,
+  BattleEntry,
+  BattleLeaderboardEntry,
+  BattleResultRecord,
   CartItem,
+  CommunityNotification,
+  CommunityReport,
   Coupon,
   EmailDeliveryInfo,
+  FashionBattle,
   Order,
   Product,
   PublicAuctionListing,
+  PublicFashionBattle,
   Review,
+  RewardBadge,
+  SwapCashPreference,
+  SwapCondition,
+  SwapListing,
+  SwapMessage,
+  SwapOwnerSummary,
+  SwapRequest,
+  SwapReview,
+  SwapTransaction,
   UserProfile,
+  UserReward,
 } from '../types';
 
 // Auth bearer token is kept strictly in JS memory (never written to localStorage/sessionStorage)
@@ -481,5 +499,299 @@ export const api = {
     request<{ user: UserProfile }>(`/api/admin/users/${encodeURIComponent(userId)}/suspend`, {
       method: 'PATCH',
       body: JSON.stringify({ suspended, reason }),
+    }, adminToken),
+
+  // ==================================================================
+  // Fashion Battle
+  // ==================================================================
+  getBattles: (filters: { category?: string; status?: string; query?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (filters.category && filters.category !== 'all') params.set('category', filters.category);
+    if (filters.status && filters.status !== 'all') params.set('status', filters.status);
+    if (filters.query?.trim()) params.set('query', filters.query.trim());
+    const qs = params.toString();
+    return request<{
+      battles: PublicFashionBattle[];
+      featured: PublicFashionBattle[];
+      live: PublicFashionBattle[];
+      upcoming: PublicFashionBattle[];
+      endingSoon: PublicFashionBattle[];
+      previousWinners: BattleResultRecord[];
+      weeklyChampions: BattleLeaderboardEntry[];
+      trendingOutfits: Array<{ entry: BattleEntry; battleId: string; battleTitle: string }>;
+    }>(`/api/battles${qs ? `?${qs}` : ''}`);
+  },
+  getBattleLeaderboard: (period: 'daily' | 'weekly' | 'monthly' | 'all_time' = 'weekly') =>
+    request<{ period: string; leaderboard: BattleLeaderboardEntry[] }>(
+      `/api/battles/leaderboard?period=${encodeURIComponent(period)}`,
+    ),
+  getBattle: (id: string) =>
+    request<{ battle: PublicFashionBattle; result: BattleResultRecord | null }>(
+      `/api/battles/${encodeURIComponent(id)}`,
+    ),
+  voteBattle: (id: string, side: 'A' | 'B') =>
+    request<{ battle: PublicFashionBattle; voteId: string }>(`/api/battles/${encodeURIComponent(id)}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ side }),
+    }),
+  submitBattleEntry: (payload: {
+    title: string;
+    description: string;
+    category: string;
+    brand?: string;
+    theme: string;
+    tags?: string[];
+    images: string[];
+  }) =>
+    request<{ entry: BattleEntry }>('/api/battles/entries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMyBattlesDashboard: () => request<BattleDashboardData>('/api/account/battles'),
+
+  // ==================================================================
+  // Fashion Swap Zone
+  // ==================================================================
+  getSwapListings: (filters: {
+    category?: string;
+    brand?: string;
+    size?: string;
+    condition?: string;
+    availability?: string;
+    minValueCents?: number | null;
+    maxValueCents?: number | null;
+    query?: string;
+    sort?: 'recent' | 'value_desc' | 'value_asc';
+  } = {}) => {
+    const params = new URLSearchParams();
+    if (filters.category && filters.category !== 'all') params.set('category', filters.category);
+    if (filters.brand?.trim()) params.set('brand', filters.brand.trim());
+    if (filters.size && filters.size !== 'all') params.set('size', filters.size);
+    if (filters.condition && filters.condition !== 'all') params.set('condition', filters.condition);
+    if (filters.availability && filters.availability !== 'all') params.set('availability', filters.availability);
+    if (filters.minValueCents != null) params.set('minValueCents', String(filters.minValueCents));
+    if (filters.maxValueCents != null) params.set('maxValueCents', String(filters.maxValueCents));
+    if (filters.query?.trim()) params.set('query', filters.query.trim());
+    if (filters.sort) params.set('sort', filters.sort);
+    const qs = params.toString();
+    return request<{
+      listings: SwapListing[];
+      featured: SwapListing[];
+      recent: SwapListing[];
+      trending: SwapListing[];
+    }>(`/api/swaps${qs ? `?${qs}` : ''}`);
+  },
+  getSwapListingDetail: (id: string) =>
+    request<{
+      listing: SwapListing;
+      ownerSummary: SwapOwnerSummary;
+      reviews: SwapReview[];
+      isOwner: boolean;
+      myAvailableListings: SwapListing[];
+    }>(`/api/swaps/${encodeURIComponent(id)}`),
+  createSwapListing: (payload: {
+    title: string;
+    description: string;
+    images: string[];
+    brand: string;
+    category: string;
+    size: string;
+    condition: SwapCondition;
+    originalPriceCents?: number | null;
+    estimatedValueCents?: number | null;
+    preferredCategories?: string[];
+    preferredSizes?: string[];
+    cashPreference: SwapCashPreference;
+  }) =>
+    request<{ listing: SwapListing }>('/api/swaps', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateSwapListing: (
+    id: string,
+    payload: Partial<{
+      title: string;
+      description: string;
+      brand: string;
+      category: string;
+      size: string;
+      condition: SwapCondition;
+      estimatedValueCents: number | null;
+      preferredCategories: string[];
+      preferredSizes: string[];
+      cashPreference: SwapCashPreference;
+    }>,
+  ) =>
+    request<{ listing: SwapListing }>(`/api/swaps/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteSwapListing: (id: string) =>
+    request<{ ok: boolean }>(`/api/swaps/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  createSwapRequest: (payload: {
+    targetListingId: string;
+    offeredListingId: string;
+    cashDiffCents?: number;
+    note?: string;
+  }) =>
+    request<{ request: SwapRequest }>('/api/swaps/requests', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  respondSwapRequest: (
+    id: string,
+    payload: {
+      action: 'accept' | 'accept_counter' | 'reject' | 'counter' | 'cancel';
+      cashDiffCents?: number;
+      note?: string;
+    },
+  ) =>
+    request<{ request: SwapRequest; transaction: SwapTransaction | null }>(
+      `/api/swaps/requests/${encodeURIComponent(id)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+  getSwapMessages: (requestId: string) =>
+    request<{ request: SwapRequest; messages: SwapMessage[]; transaction: SwapTransaction | null }>(
+      `/api/swaps/requests/${encodeURIComponent(requestId)}/messages`,
+    ),
+  sendSwapMessage: (requestId: string, body: string) =>
+    request<{ message: SwapMessage }>(`/api/swaps/requests/${encodeURIComponent(requestId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  getSwapTransaction: (id: string) =>
+    request<{ transaction: SwapTransaction; reviews: SwapReview[] }>(
+      `/api/swaps/transactions/${encodeURIComponent(id)}`,
+    ),
+  updateSwapTransaction: (
+    id: string,
+    payload: {
+      action: 'submit_shipping' | 'mark_dispatched' | 'confirm_delivery' | 'confirm_receipt' | 'dispute';
+      carrier?: string;
+      trackingNumber?: string;
+      reason?: string;
+    },
+  ) =>
+    request<{ transaction: SwapTransaction }>(`/api/swaps/transactions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  submitSwapReview: (transactionId: string, payload: { rating: number; comment: string }) =>
+    request<{ review: SwapReview }>(`/api/swaps/transactions/${encodeURIComponent(transactionId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMySwapsDashboard: () =>
+    request<{
+      myListings: SwapListing[];
+      incomingRequests: SwapRequest[];
+      outgoingRequests: SwapRequest[];
+      myTransactions: SwapTransaction[];
+      reviewsReceived: SwapReview[];
+      reviewsGiven: SwapReview[];
+      summary: SwapOwnerSummary;
+    }>('/api/account/swaps'),
+
+  // Shared Community Notifications & Reports
+  getCommunityNotifications: () =>
+    request<{ notifications: CommunityNotification[]; unreadCount: number }>('/api/community/notifications'),
+  markCommunityNotificationRead: (id: string) =>
+    request<{ ok: boolean }>(`/api/community/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+    }),
+  markAllCommunityNotificationsRead: () =>
+    request<{ ok: boolean }>('/api/community/notifications/read-all', {
+      method: 'POST',
+    }),
+  submitCommunityReport: (payload: {
+    module: 'battle' | 'swap';
+    targetType: 'battle' | 'battle_entry' | 'swap_listing' | 'swap_transaction' | 'user';
+    targetId: string;
+    targetLabel: string;
+    reason: string;
+  }) =>
+    request<{ report: CommunityReport }>('/api/community/reports', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Admin: Fashion Battle & Fashion Swap
+  getAdminBattles: () =>
+    request<{
+      battles: FashionBattle[];
+      entries: BattleEntry[];
+      results: BattleResultRecord[];
+      rewards: UserReward[];
+      votesCount: number;
+      reports: CommunityReport[];
+    }>('/api/admin/battles', {}, adminToken),
+  adminCreateBattle: (payload: {
+    title: string;
+    theme: string;
+    category: string;
+    description: string;
+    entryAId: string;
+    entryBId: string;
+    durationHours: number;
+    startsInHours: number;
+    featured?: boolean;
+  }) =>
+    request<{ battle: FashionBattle }>('/api/admin/battles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminModerateBattleEntry: (
+    id: string,
+    payload: { status: 'approved' | 'rejected' | 'removed'; rejectionReason?: string },
+  ) =>
+    request<{ entry: BattleEntry }>(`/api/admin/battles/entries/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminFinalizeBattle: (id: string) =>
+    request<{ battle: FashionBattle; result: BattleResultRecord }>(
+      `/api/admin/battles/${encodeURIComponent(id)}/finalize`,
+      { method: 'POST' },
+      adminToken,
+    ),
+  adminIssueBattleRewards: (
+    id: string,
+    payload: { badge?: RewardBadge; points?: number; couponPercent?: number } = {},
+  ) =>
+    request<{ battle: FashionBattle; rewards: UserReward[] }>(
+      `/api/admin/battles/${encodeURIComponent(id)}/rewards`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      adminToken,
+    ),
+  adminUpdateCommunityReport: (id: string, status: 'open' | 'reviewed' | 'dismissed' | 'resolved') =>
+    request<{ report: CommunityReport }>(`/api/admin/community/reports/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }, adminToken),
+  getAdminSwaps: () =>
+    request<{
+      listings: SwapListing[];
+      requests: SwapRequest[];
+      transactions: SwapTransaction[];
+      reviews: SwapReview[];
+      reports: CommunityReport[];
+    }>('/api/admin/swaps', {}, adminToken),
+  adminModerateSwapListing: (
+    id: string,
+    payload: { status: 'available' | 'rejected' | 'removed'; rejectionReason?: string; featured?: boolean },
+  ) =>
+    request<{ listing: SwapListing }>(`/api/admin/swaps/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }, adminToken),
+  adminResolveSwapDispute: (
+    id: string,
+    payload: { resolution: 'complete_swap' | 'cancel_and_release'; note?: string },
+  ) =>
+    request<{ transaction: SwapTransaction }>(`/api/admin/swaps/transactions/${encodeURIComponent(id)}/resolve`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     }, adminToken),
 };

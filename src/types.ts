@@ -225,6 +225,10 @@ export type PageRoute =
   | 'sale'
   | 'auctions'
   | 'auction-detail'
+  | 'fashion-battle'
+  | 'battle-arena'
+  | 'fashion-swap'
+  | 'swap-detail'
   | 'product'
   | 'wishlist'
   | 'wardrobe'
@@ -376,4 +380,346 @@ export interface AuctionDashboardData {
     order: Order | null;
   }>;
 }
+
+// ==================================================================
+// Fashion Battle Types
+// ==================================================================
+
+export type BattleStatus =
+  | 'upcoming'
+  | 'live'
+  | 'ending_soon'
+  | 'ended'
+  | 'completed';
+
+export type BattleEntryStatus = 'pending_approval' | 'approved' | 'rejected' | 'removed';
+
+export type BattleCategory =
+  | 'Quiet Luxury'
+  | 'Streetwear'
+  | 'Eveningwear'
+  | 'Outerwear'
+  | 'Tailoring'
+  | 'Minimalist'
+  | 'Accessories';
+
+export interface BattleEntry {
+  id: string;
+  battleId?: string | null;
+  creatorId: string;
+  creatorName: string;
+  creatorAvatar?: string;
+  title: string;
+  description: string;
+  category: string;
+  brand?: string;
+  theme: string;
+  tags: string[];
+  images: string[];
+  objectPosition?: string;
+  status: BattleEntryStatus;
+  rejectionReason?: string;
+  votesReceived: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FashionBattle {
+  id: string;
+  title: string;
+  theme: string;
+  category: string;
+  description: string;
+  featured: boolean;
+  trending: boolean;
+  startTime: string;
+  endTime: string;
+  status: BattleStatus;
+  entryA: BattleEntry;
+  entryB: BattleEntry;
+  votesA: number;
+  votesB: number;
+  totalVotes: number;
+  winnerSide?: 'A' | 'B' | 'tie' | null;
+  winnerEntryId?: string | null;
+  winnerUserId?: string | null;
+  winnerUsername?: string | null;
+  rewardsIssued?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PublicFashionBattle extends FashionBattle {
+  userVotedSide?: 'A' | 'B' | null;
+  canVote?: boolean;
+  userIsParticipant?: boolean;
+}
+
+export interface BattleVoteRecord {
+  id: string;
+  battleId: string;
+  voterId: string;
+  side: 'A' | 'B';
+  entryId: string;
+  createdAt: string;
+}
+
+export interface BattleResultRecord {
+  id: string;
+  battleId: string;
+  battleTitle: string;
+  theme: string;
+  winnerSide: 'A' | 'B' | 'tie';
+  winnerEntryId: string | null;
+  winnerUserId: string | null;
+  winnerUsername: string;
+  votesA: number;
+  votesB: number;
+  totalVotes: number;
+  finalizedAt: string;
+}
+
+export type RewardBadge = 'Fashion Champion' | 'Weekly Winner' | 'Battle Finalist' | 'Style Contender';
+
+export interface UserReward {
+  id: string;
+  userId: string;
+  username: string;
+  battleId: string;
+  battleTitle: string;
+  badge: RewardBadge;
+  points: number;
+  couponCode?: string;
+  couponDiscountLabel?: string;
+  issuedAt: string;
+}
+
+export interface BattleLeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  avatarInitials: string;
+  totalWins: number;
+  totalVotesReceived: number;
+  rewardPoints: number;
+  badges: RewardBadge[];
+}
+
+export interface BattleDashboardData {
+  mySubmissions: BattleEntry[];
+  myActiveBattles: PublicFashionBattle[];
+  myVotes: Array<{
+    battle: PublicFashionBattle;
+    side: 'A' | 'B';
+    votedAt: string;
+  }>;
+  myBattleHistory: PublicFashionBattle[];
+  myWins: BattleResultRecord[];
+  myRewards: UserReward[];
+}
+
+// ==================================================================
+// Fashion Swap Zone Types
+// ==================================================================
+
+export type SwapCondition = 'New' | 'Like New' | 'Used';
+
+export type SwapListingStatus =
+  | 'pending_approval'
+  | 'available'
+  | 'reserved'
+  | 'swapped'
+  | 'rejected'
+  | 'removed';
+
+export type SwapCashPreference = 'even_swap' | 'open_to_cash' | 'cash_required';
+
+export interface SwapListing {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  ownerRating?: number;
+  ownerCompletedSwaps?: number;
+  title: string;
+  description: string;
+  images: string[];
+  objectPosition?: string;
+  brand: string;
+  category: string;
+  size: string;
+  condition: SwapCondition;
+  originalPriceCents?: number | null;
+  estimatedValueCents?: number | null;
+  preferredCategories: string[];
+  preferredSizes: string[];
+  cashPreference: SwapCashPreference;
+  featured: boolean;
+  trending: boolean;
+  status: SwapListingStatus;
+  rejectionReason?: string;
+  activeSwapRequestId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SwapRequestStatus =
+  | 'pending'
+  | 'countered'
+  | 'accepted'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired'
+  | 'in_progress'
+  | 'completed'
+  | 'disputed';
+
+export interface SwapOfferSnapshot {
+  offeredListingId: string;
+  offeredTitle: string;
+  offeredImage: string;
+  offeredBrand: string;
+  offeredSize: string;
+  cashDiffCents: number; // positive = requester pays owner; negative = owner pays requester
+  note?: string;
+  proposedById: string;
+  proposedAt: string;
+}
+
+export interface SwapRequest {
+  id: string;
+  targetListingId: string;
+  targetListingTitle: string;
+  targetListingImage: string;
+  targetListingBrand: string;
+  targetListingSize: string;
+  targetOwnerId: string;
+  targetOwnerName: string;
+  requesterId: string;
+  requesterName: string;
+  offeredListingId: string;
+  offeredListingTitle: string;
+  offeredListingImage: string;
+  offeredListingBrand: string;
+  offeredListingSize: string;
+  cashDiffCents: number;
+  note?: string;
+  status: SwapRequestStatus;
+  lastActionById: string;
+  counterOffer?: SwapOfferSnapshot | null;
+  transactionId?: string | null;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SwapMessage {
+  id: string;
+  requestId: string;
+  senderId: string;
+  senderName: string;
+  kind: 'text' | 'counter_offer' | 'status_update';
+  body: string;
+  cashDiffCents?: number;
+  createdAt: string;
+}
+
+export type SwapTransactionStage =
+  | 'request_accepted'
+  | 'shipping_submitted'
+  | 'items_dispatched'
+  | 'delivery_confirmed'
+  | 'completed'
+  | 'disputed';
+
+export interface SwapShippingInfo {
+  carrier: string;
+  trackingNumber: string;
+  submittedAt: string;
+}
+
+export interface SwapTransaction {
+  id: string;
+  requestId: string;
+  userAId: string;
+  userAName: string;
+  userBId: string;
+  userBName: string;
+  listingAId: string;
+  listingATitle: string;
+  listingAImage: string;
+  listingBId: string;
+  listingBTitle: string;
+  listingBImage: string;
+  agreedCashDiffCents: number; // positive = userA (requester) pays userB (owner)
+  agreedTerms: string;
+  stage: SwapTransactionStage;
+  shippingA?: SwapShippingInfo | null;
+  shippingB?: SwapShippingInfo | null;
+  dispatchedA: boolean;
+  dispatchedB: boolean;
+  deliveredA: boolean;
+  deliveredB: boolean;
+  confirmedReceiptA: boolean;
+  confirmedReceiptB: boolean;
+  disputeReason?: string | null;
+  disputeReportedById?: string | null;
+  completedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SwapReview {
+  id: string;
+  transactionId: string;
+  reviewerId: string;
+  reviewerName: string;
+  revieweeId: string;
+  rating: number;
+  comment: string;
+  verifiedSwap: boolean;
+  createdAt: string;
+}
+
+export interface SwapOwnerSummary {
+  userId: string;
+  username: string;
+  avatarInitials: string;
+  averageRating: number;
+  reviewCount: number;
+  completedSwaps: number;
+  reliabilityPercent: number;
+  verified: boolean;
+}
+
+// ==================================================================
+// Shared Community Notifications & Reports
+// ==================================================================
+
+export type CommunityNotificationModule = 'battle' | 'swap';
+
+export interface CommunityNotification {
+  id: string;
+  userId: string;
+  module: CommunityNotificationModule;
+  type: string;
+  title: string;
+  message: string;
+  entityId?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface CommunityReport {
+  id: string;
+  module: CommunityNotificationModule;
+  targetType: 'battle' | 'battle_entry' | 'swap_listing' | 'swap_transaction' | 'user';
+  targetId: string;
+  targetLabel: string;
+  reporterId: string;
+  reporterName: string;
+  reason: string;
+  status: 'open' | 'reviewed' | 'dismissed' | 'resolved';
+  createdAt: string;
+}
+
 

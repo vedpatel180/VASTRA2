@@ -76,6 +76,90 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidBattleEntryCreate(data) {
+      return data.keys().hasAll([
+          'creatorId', 'title', 'description', 'category', 'theme',
+          'status', 'votesReceived', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'creatorId', 'title', 'description', 'category', 'theme',
+          'status', 'votesReceived', 'createdAt', 'updatedAt'
+        ]) &&
+        data.creatorId is string && isValidId(data.creatorId) && data.creatorId == request.auth.uid &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1000 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.theme is string && data.theme.size() >= 2 && data.theme.size() <= 80 &&
+        data.status == 'pending_approval' &&
+        data.votesReceived is int && data.votesReceived == 0 &&
+        data.createdAt is timestamp && data.createdAt == request.time &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSwapListingCreate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'brand', 'category',
+          'size', 'condition', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'brand', 'category',
+          'size', 'condition', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 1200 &&
+        data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.size is string && data.size.size() >= 1 && data.size.size() <= 20 &&
+        data.condition in ['New', 'Like New', 'Used'] &&
+        data.status in ['pending_approval', 'available'] &&
+        data.createdAt is timestamp && data.createdAt == request.time &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSwapRequestCreate(data) {
+      return data.keys().hasAll([
+          'requesterId', 'targetOwnerId', 'targetListingId', 'offeredListingId',
+          'status', 'cashDiffCents', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requesterId', 'targetOwnerId', 'targetListingId', 'offeredListingId',
+          'status', 'cashDiffCents', 'createdAt', 'updatedAt'
+        ]) &&
+        data.requesterId is string && data.requesterId == request.auth.uid &&
+        data.targetOwnerId is string && data.targetOwnerId != request.auth.uid &&
+        data.targetListingId is string && isValidId(data.targetListingId) &&
+        data.offeredListingId is string && isValidId(data.offeredListingId) &&
+        data.targetListingId != data.offeredListingId &&
+        data.status == 'pending' &&
+        data.cashDiffCents is int &&
+        data.createdAt is timestamp && data.createdAt == request.time &&
+        data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSwapMessageCreate(data) {
+      return data.keys().hasAll(['requestId', 'senderId', 'participantIds', 'kind', 'body', 'createdAt']) &&
+        data.keys().hasOnly(['requestId', 'senderId', 'participantIds', 'kind', 'body', 'createdAt']) &&
+        data.requestId is string && isValidId(data.requestId) &&
+        data.senderId is string && data.senderId == request.auth.uid &&
+        data.participantIds is list && data.participantIds.size() == 2 &&
+        request.auth.uid in data.participantIds &&
+        data.kind in ['text', 'counter_offer'] &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidReportCreate(data) {
+      return data.keys().hasAll(['reporterId', 'module', 'targetId', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['reporterId', 'module', 'targetId', 'reason', 'status', 'createdAt']) &&
+        data.reporterId is string && data.reporterId == request.auth.uid &&
+        data.module in ['battle', 'swap'] &&
+        data.targetId is string && isValidId(data.targetId) &&
+        data.reason is string && data.reason.size() >= 6 && data.reason.size() <= 500 &&
+        data.status == 'open' &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
     // Startup connection probe (read-only)
     match /test/connection {
       allow get: if true;
@@ -140,6 +224,146 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
+    }
+
+    // ==================================================================
+    // Fashion Battle Collections
+    // ==================================================================
+    match /battles/{battleId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() && isValidId(battleId);
+    }
+
+    match /battleEntries/{entryId} {
+      allow get: if isValidId(entryId) && (
+        existing().status == 'approved' ||
+        (isVerified() && existing().creatorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'approved' ||
+        (isVerified() && existing().creatorId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isVerified() && isValidId(entryId) && isValidBattleEntryCreate(incoming());
+      allow update: if isAdmin() && isValidId(entryId);
+      allow delete: if isValidId(entryId) && (
+        (isVerified() && existing().creatorId == request.auth.uid && existing().status == 'pending_approval') ||
+        isAdmin()
+      );
+    }
+
+    // Vote integrity: only trusted backend/admin writes; voters may read their own vote
+    match /battleVotes/{voteId} {
+      allow get: if isValidId(voteId) && ((isVerified() && existing().voterId == request.auth.uid) || isAdmin());
+      allow list: if (isVerified() && existing().voterId == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Battle results: publicly readable, immutable to clients
+    match /battleResults/{resultId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Rewards: private to recipient/admin; backend-only writes
+    match /userRewards/{rewardId} {
+      allow get: if isValidId(rewardId) && ((isVerified() && existing().userId == request.auth.uid) || isAdmin());
+      allow list: if (isVerified() && existing().userId == request.auth.uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ==================================================================
+    // Fashion Swap Zone Collections
+    // ==================================================================
+    match /swapListings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        existing().status in ['available', 'reserved', 'swapped'] ||
+        (isVerified() && existing().ownerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status in ['available', 'reserved', 'swapped'] ||
+        (isVerified() && existing().ownerId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isVerified() && isValidId(listingId) && isValidSwapListingCreate(incoming());
+      allow update: if isValidId(listingId) && (
+        isAdmin() ||
+        (
+          isVerified() &&
+          existing().ownerId == request.auth.uid &&
+          existing().status in ['pending_approval', 'available', 'rejected'] &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'brand', 'category', 'size', 'condition', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(listingId) && (
+        isAdmin() ||
+        (isVerified() && existing().ownerId == request.auth.uid && existing().status in ['pending_approval', 'available', 'rejected'])
+      );
+    }
+
+    // Swap requests: strictly visible to requester, targetOwner, and admins
+    match /swapRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        (isVerified() && (existing().requesterId == request.auth.uid || existing().targetOwnerId == request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if (isVerified() && (existing().requesterId == request.auth.uid || existing().targetOwnerId == request.auth.uid)) ||
+        isAdmin();
+      allow create: if isVerified() && isValidId(requestId) && isValidSwapRequestCreate(incoming());
+      allow update: if isAdmin() && isValidId(requestId);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Private swap chat: strictly participants and admins only
+    match /swapMessages/{messageId} {
+      allow get: if isValidId(messageId) && (
+        (isVerified() && request.auth.uid in existing().participantIds) ||
+        isAdmin()
+      );
+      allow list: if (isVerified() && request.auth.uid in existing().participantIds) || isAdmin();
+      allow create: if isVerified() && isValidId(messageId) && isValidSwapMessageCreate(incoming());
+      allow update, delete: if false;
+    }
+
+    // Swap transactions: strictly participants and admins; state transitions enforced by backend
+    match /swapTransactions/{txId} {
+      allow get: if isValidId(txId) && (
+        (isVerified() && (existing().userAId == request.auth.uid || existing().userBId == request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if (isVerified() && (existing().userAId == request.auth.uid || existing().userBId == request.auth.uid)) ||
+        isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(txId);
+    }
+
+    // Verified reviews: publicly readable, immutable after creation
+    match /swapReviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update, delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // Shared notifications: owner reads and marks read only
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && ((isVerified() && existing().userId == request.auth.uid) || isAdmin());
+      allow list: if (isVerified() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if false;
+      allow update: if isVerified() &&
+        isValidId(notificationId) &&
+        existing().userId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+        incoming().read is bool;
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // Shared moderation reports: any verified user can create open report; only admins read/update
+    match /reports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isVerified() && isValidId(reportId) && isValidReportCreate(incoming());
+      allow update, delete: if isAdmin() && isValidId(reportId);
     }
   }
 }

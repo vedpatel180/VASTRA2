@@ -41,6 +41,8 @@ export function Header({
     { label: tr.navMen, route: 'men' },
     { label: tr.navCollections, route: 'collections' },
     { label: tr.navAuctions, route: 'auctions' },
+    { label: tr.navBattle, route: 'fashion-battle' },
+    { label: tr.navSwap, route: 'fashion-swap' },
     { label: tr.navAbout, route: 'about' },
   ];
 
@@ -60,7 +62,7 @@ export function Header({
             : 'border-b border-[#262421] bg-[#0C0C0B]/96 backdrop-blur-md'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:gap-8 sm:px-8 lg:px-14">
+        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:gap-5 sm:px-6 lg:gap-4 lg:px-6 xl:gap-8 xl:px-14">
           {/* Zone 1: Single-element serif wordmark in muted bronze */}
           <button
             type="button"
@@ -72,14 +74,18 @@ export function Header({
           </button>
 
           {/* Zone 2: Minimal centered single-line navigation links */}
-          <nav aria-label="Primary navigation" className="hidden items-center gap-5 lg:flex lg:gap-8">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-3 lg:flex xl:gap-5">
             {navItems.map((item) => (
               <button
                 key={item.route}
                 type="button"
-                data-active={route === item.route}
+                data-active={
+                  route === item.route ||
+                  (item.route === 'fashion-battle' && route === 'battle-arena') ||
+                  (item.route === 'fashion-swap' && route === 'swap-detail')
+                }
                 onClick={() => go(item.route)}
-                className="nav-link-underline shrink-0 whitespace-nowrap text-[13px] font-normal tracking-[0.02em] text-[#A49E95] transition-colors hover:text-[#F5F2EC] data-[active=true]:text-[#F5F2EC]"
+                className="nav-link-underline shrink-0 whitespace-nowrap text-[12px] font-normal tracking-[0.02em] text-[#A49E95] transition-colors hover:text-[#F5F2EC] data-[active=true]:text-[#F5F2EC] xl:text-[13px]"
               >
                 {item.label}
               </button>
@@ -87,7 +93,7 @@ export function Header({
           </nav>
 
           {/* Zone 3: Search + inline Language & Currency + Account, Bag & Drawer trigger */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3 lg:gap-2 xl:gap-4">
             <button
               type="button"
               onClick={onOpenSearch}
@@ -98,8 +104,8 @@ export function Header({
               <span className="hidden whitespace-nowrap xl:inline">{tr.searchLabel}</span>
             </button>
 
-            {/* Language & Currency selectors right beside Search (desktop/tablet) */}
-            <div className="hidden items-center gap-1.5 border-l border-[#262421] pl-3 sm:flex rtl:border-l-0 rtl:border-r rtl:pl-0 rtl:pr-3">
+            {/* Language & Currency selectors right beside Search (tablets and wide desktop; in drawer at mobile/lg) */}
+            <div className="hidden items-center gap-1.5 border-l border-[#262421] pl-3 sm:flex lg:hidden xl:flex rtl:border-l-0 rtl:border-r rtl:pl-0 rtl:pr-3">
               <div className="relative flex items-center">
                 <Globe
                   className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#C7A683] rtl:left-auto rtl:right-2"
@@ -252,6 +258,44 @@ export function Header({
                     </button>
                   ))}
                 </nav>
+
+                {/* Locale selectors inside drawer when inline header controls are hidden (mobile & lg) */}
+                <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#262421] pt-5 sm:hidden lg:grid xl:hidden">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[10px] uppercase tracking-[0.12em] text-[#A49E95]">
+                      Language
+                    </span>
+                    <select
+                      aria-label="Select language in menu"
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+                      className="h-9 border border-[#262421] bg-[#0C0C0B] px-2.5 text-xs text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
+                    >
+                      {LANGUAGES.map((l) => (
+                        <option key={l.code} value={l.code} className="bg-[#141413] text-[#F5F2EC]">
+                          {l.nativeLabel}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[10px] uppercase tracking-[0.12em] text-[#A49E95]">
+                      Currency
+                    </span>
+                    <select
+                      aria-label="Select currency in menu"
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
+                      className="h-9 border border-[#262421] bg-[#0C0C0B] px-2.5 text-xs tabular-nums text-[#F5F2EC] focus:border-[#C7A683] focus:outline-none"
+                    >
+                      {CURRENCY_LIST.map((c) => (
+                        <option key={c.code} value={c.code} className="bg-[#141413] text-[#F5F2EC]">
+                          {c.code} ({c.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
               </div>
             </motion.aside>
           </div>

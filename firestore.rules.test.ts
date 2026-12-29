@@ -15,6 +15,18 @@ test('firestore.rules covers all blueprint paths with strict ownership and no bl
     '/admins/{adminId}',
     '/users/{userId}/aiConsents/{consentId}',
     '/users/{userId}/wardrobeItems/{itemId}',
+    '/battles/{battleId}',
+    '/battleEntries/{entryId}',
+    '/battleVotes/{voteId}',
+    '/battleResults/{resultId}',
+    '/userRewards/{rewardId}',
+    '/swapListings/{listingId}',
+    '/swapRequests/{requestId}',
+    '/swapMessages/{messageId}',
+    '/swapTransactions/{txId}',
+    '/swapReviews/{reviewId}',
+    '/notifications/{notificationId}',
+    '/reports/{reportId}',
   ]) {
     assert.ok(rules.includes(path), `Missing rule block for ${path}`);
   }
@@ -38,4 +50,12 @@ test('firestore.rules keeps aiConsents immutable and guards wardrobeItems immuta
   assert.match(rules, /incoming\(\)\.detectedType == existing\(\)\.detectedType/);
   assert.match(rules, /incoming\(\)\.detectedColorName == existing\(\)\.detectedColorName/);
   assert.match(rules, /isValidWardrobeItem\(incoming\(\), userId\)/);
+});
+
+test('firestore.rules protects battleVotes, battleResults, userRewards, swapMessages, and reports', () => {
+  assert.match(rules, /match \/battleVotes\/\{voteId\}[\s\S]*allow create, update, delete: if false;/);
+  assert.match(rules, /match \/battleResults\/\{resultId\}[\s\S]*allow create, update, delete: if false;/);
+  assert.match(rules, /match \/userRewards\/\{rewardId\}[\s\S]*allow create, update, delete: if false;/);
+  assert.match(rules, /match \/swapMessages\/\{messageId\}[\s\S]*request\.auth\.uid in existing\(\)\.participantIds/);
+  assert.match(rules, /match \/reports\/\{reportId\}[\s\S]*allow get, list: if isAdmin\(\);/);
 });

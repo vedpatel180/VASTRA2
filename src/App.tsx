@@ -36,6 +36,18 @@ const AuctionsView = lazyWithRetry(() => import('./views/AuctionsView').then((m)
 const AuctionDetailView = lazyWithRetry(() =>
   import('./views/AuctionDetailView').then((m) => ({ default: m.AuctionDetailView })),
 );
+const FashionBattleView = lazyWithRetry(() =>
+  import('./views/FashionBattleView').then((m) => ({ default: m.FashionBattleView })),
+);
+const BattleArenaView = lazyWithRetry(() =>
+  import('./views/BattleArenaView').then((m) => ({ default: m.BattleArenaView })),
+);
+const FashionSwapView = lazyWithRetry(() =>
+  import('./views/FashionSwapView').then((m) => ({ default: m.FashionSwapView })),
+);
+const SwapDetailView = lazyWithRetry(() =>
+  import('./views/SwapDetailView').then((m) => ({ default: m.SwapDetailView })),
+);
 const CatalogView = lazyWithRetry(() => import('./views/CatalogView').then((m) => ({ default: m.CatalogView })));
 const CheckoutView = lazyWithRetry(() => import('./views/CheckoutView').then((m) => ({ default: m.CheckoutView })));
 const OrderConfirmationView = lazyWithRetry(() =>
@@ -87,7 +99,9 @@ export default function App() {
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedAuctionId, setSelectedAuctionId] = useState<string | null>(null);
-  const [accountInitialTab, setAccountInitialTab] = useState<'orders' | 'auctions' | 'notifications' | 'wardrobe' | 'profile' | 'addresses'>('orders');
+  const [selectedBattleId, setSelectedBattleId] = useState<string | null>(null);
+  const [selectedSwapId, setSelectedSwapId] = useState<string | null>(null);
+  const [accountInitialTab, setAccountInitialTab] = useState<'orders' | 'auctions' | 'battle' | 'swap' | 'notifications' | 'wardrobe' | 'profile' | 'addresses'>('orders');
   const [accountAuctionSubTab, setAccountAuctionSubTab] = useState<'bids' | 'listings' | 'won' | 'sell' | 'notifications'>('bids');
   const [collectionFilter, setCollectionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -511,6 +525,62 @@ export default function App() {
               />
             )}
 
+            {route === 'fashion-battle' && (
+              <FashionBattleView
+                isSignedIn={Boolean(user)}
+                onOpenBattle={(id) => {
+                  setSelectedBattleId(id);
+                  navigate('battle-arena');
+                }}
+                onRequireSignIn={() => {
+                  setAccountInitialTab('battle');
+                  navigate('account');
+                }}
+              />
+            )}
+
+            {route === 'battle-arena' && selectedBattleId && (
+              <BattleArenaView
+                battleId={selectedBattleId}
+                isSignedIn={Boolean(user)}
+                onBack={() => navigate('fashion-battle')}
+                onRequireSignIn={() => {
+                  setAccountInitialTab('battle');
+                  navigate('account');
+                }}
+              />
+            )}
+
+            {route === 'fashion-swap' && (
+              <FashionSwapView
+                isSignedIn={Boolean(user)}
+                onOpenSwap={(id) => {
+                  setSelectedSwapId(id);
+                  navigate('swap-detail');
+                }}
+                onRequireSignIn={() => {
+                  setAccountInitialTab('swap');
+                  navigate('account');
+                }}
+              />
+            )}
+
+            {route === 'swap-detail' && selectedSwapId && (
+              <SwapDetailView
+                listingId={selectedSwapId}
+                isSignedIn={Boolean(user)}
+                onBack={() => navigate('fashion-swap')}
+                onRequireSignIn={() => {
+                  setAccountInitialTab('swap');
+                  navigate('account');
+                }}
+                onSwapRequestSent={() => {
+                  setAccountInitialTab('swap');
+                  navigate('account');
+                }}
+              />
+            )}
+
             {route === 'account' && (
               <AccountView
                 user={user}
@@ -529,6 +599,16 @@ export default function App() {
                 onOpenWishlist={() => navigate('wishlist')}
                 onOpenWardrobe={() => navigate('wardrobe')}
                 onOpenAuction={openAuction}
+                onOpenBattle={(id) => {
+                  setSelectedBattleId(id);
+                  navigate('battle-arena');
+                }}
+                onOpenSwap={(id) => {
+                  setSelectedSwapId(id);
+                  navigate('swap-detail');
+                }}
+                onGoToBattleHome={() => navigate('fashion-battle')}
+                onGoToSwapHome={() => navigate('fashion-swap')}
               />
             )}
 

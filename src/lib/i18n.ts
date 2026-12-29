@@ -41,6 +41,8 @@ export interface TranslationStrings {
   navMen: string;
   navCollections: string;
   navAuctions: string;
+  navBattle: string;
+  navSwap: string;
   navAbout: string;
   searchLabel: string;
   bag: string;
@@ -86,6 +88,8 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navMen: 'Men',
     navCollections: 'Collections',
     navAuctions: 'Auctions',
+    navBattle: 'Fashion Battle',
+    navSwap: 'Fashion Swap',
     navAbout: 'About',
     searchLabel: 'Search',
     bag: 'Bag',
@@ -130,6 +134,8 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navMen: 'पुरुष',
     navCollections: 'कलेक्शन',
     navAuctions: 'नीलामी',
+    navBattle: 'फ़ैशन बैटल',
+    navSwap: 'फ़ैशन स्वैप',
     navAbout: 'हमारे बारे में',
     searchLabel: 'खोजें',
     bag: 'बैग',
@@ -174,6 +180,8 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navMen: 'Homme',
     navCollections: 'Collections',
     navAuctions: 'Enchères',
+    navBattle: 'Duel Mode',
+    navSwap: 'Troc Mode',
     navAbout: 'Maison',
     searchLabel: 'Chercher',
     bag: 'Panier',
@@ -218,6 +226,8 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navMen: 'رجال',
     navCollections: 'المجموعات',
     navAuctions: 'المزادات',
+    navBattle: 'تحدي الأزياء',
+    navSwap: 'تبادل الأزياء',
     navAbout: 'عن الدار',
     searchLabel: 'بحث',
     bag: 'الحقيبة',
@@ -262,6 +272,8 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
     navMen: 'Uomo',
     navCollections: 'Collezioni',
     navAuctions: 'Aste',
+    navBattle: 'Sfida Moda',
+    navSwap: 'Scambio Moda',
     navAbout: 'Atelier',
     searchLabel: 'Cerca',
     bag: 'Borsa',

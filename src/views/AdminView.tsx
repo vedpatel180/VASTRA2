@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AdminDescriptionDraftPanel } from '../components/AdminDescriptionDraftPanel';
 import { AdminAuctionPanel } from '../components/AdminAuctionPanel';
+import { AdminCommunityPanel } from '../components/AdminCommunityPanel';
 import { normalizeImageSrc, ProductImage } from '../components/ProductImage';
 import { api, getAdminToken, setAdminToken } from '../lib/api';
 import { useLocale } from '../lib/locale-context';
@@ -124,7 +125,7 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [data, setData] = useState<AdminData | null>(null);
-  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'auctions' | 'coupons' | 'moderation' | 'logs'>('overview');
+  const [tab, setTab] = useState<'overview' | 'products' | 'orders' | 'auctions' | 'battle' | 'swap' | 'coupons' | 'moderation' | 'logs'>('overview');
   const [feedback, setFeedback] = useState('');
   const [feedbackIsError, setFeedbackIsError] = useState(false);
 
@@ -464,6 +465,8 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
           { id: 'products', label: `Products (${data.stats.productCount})` },
           { id: 'orders', label: `Orders (${data.stats.orderCount})` },
           { id: 'auctions', label: 'Auctions' },
+          { id: 'battle', label: 'Fashion Battle' },
+          { id: 'swap', label: 'Fashion Swap' },
           { id: 'coupons', label: `Coupons (${data.coupons.length})` },
           { id: 'moderation', label: `Reviews & Support (${data.stats.openTickets + data.stats.pendingReturns})` },
           { id: 'logs', label: 'Audit log' },
@@ -1340,6 +1343,16 @@ export function AdminView({ onCatalogChanged }: AdminViewProps) {
       )}
 
       {tab === 'auctions' && <AdminAuctionPanel />}
+
+      {(tab === 'battle' || tab === 'swap') && (
+        <div className="mt-8">
+          <AdminCommunityPanel
+            mode={tab}
+            customers={data.customers}
+            onRefreshCustomers={() => void loadOverview()}
+          />
+        </div>
+      )}
 
       {tab === 'logs' && (
         <ul className="mt-8 divide-y divide-[#262421] border-y border-[#262421] text-xs">

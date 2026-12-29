@@ -49,6 +49,8 @@ import {
   getRelatedProducts,
 } from './src/lib/commerce.ts';
 import { registerAuctionRoutes } from './server/auctions.ts';
+import { registerFashionBattleRoutes } from './server/fashion-battle.ts';
+import { registerFashionSwapRoutes } from './server/fashion-swap.ts';
 import type { Order, OrderItem, Product, Review } from './src/types.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -1611,6 +1613,19 @@ registerAuctionRoutes(app, {
   sanitizeImageUrl,
   rateLimit,
 });
+
+// ------------------------------------------------------------------
+// Fashion Battle & Fashion Swap Zone Routes
+// ------------------------------------------------------------------
+const communityRouteOptions = {
+  requireUser,
+  requireAdmin,
+  extractOptionalUser,
+  sanitizeImageUrl,
+  rateLimit,
+};
+registerFashionBattleRoutes(app, communityRouteOptions);
+registerFashionSwapRoutes(app, communityRouteOptions);
 
 // Unknown API routes return clean JSON 404
 app.use('/api', (_req, res) => {

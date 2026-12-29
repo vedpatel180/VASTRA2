@@ -23,6 +23,18 @@ function makeTestStore(): StoreData {
     auctionBids: bids,
     auctionNotifications: [],
     auctionReports: [],
+    battles: [],
+    battleEntries: [],
+    battleVotes: [],
+    battleResults: [],
+    userRewards: [],
+    swapListings: [],
+    swapRequests: [],
+    swapMessages: [],
+    swapTransactions: [],
+    swapReviews: [],
+    communityNotifications: [],
+    communityReports: [],
   };
 }
 

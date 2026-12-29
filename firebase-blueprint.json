@@ -17,16 +17,8 @@
       "description": "Trusted administrator membership record managed out-of-band.",
       "type": "object",
       "properties": {
-        "role": {
-          "type": "string",
-          "enum": ["admin"],
-          "description": "Administrator role identifier."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when admin access was granted."
-        }
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["role", "createdAt"]
     },
@@ -35,156 +27,238 @@
       "description": "Explicit user consent record captured before AI photo analysis.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Authenticated Firebase UID owning this consent record."
-        },
-        "purpose": {
-          "type": "string",
-          "enum": ["visual_search", "wardrobe_tag"],
-          "description": "Feature for which consent was explicitly granted."
-        },
-        "granted": {
-          "type": "boolean",
-          "description": "Must be true when persisted."
-        },
-        "policyVersion": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 24,
-          "description": "Version label of the consent disclosure."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when consent was recorded."
-        }
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "purpose": { "type": "string", "enum": ["visual_search", "wardrobe_tag"] },
+        "granted": { "type": "boolean" },
+        "policyVersion": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "purpose", "granted", "policyVersion", "createdAt"]
     },
     "WardrobeItem": {
       "title": "WardrobeItem",
-      "description": "User wardrobe garment metadata and AI-detected tags with user-correction support (no raw image blobs).",
+      "description": "User wardrobe garment metadata and AI-detected tags with user-correction support.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Authenticated Firebase UID owning this wardrobe item."
-        },
-        "fileName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Original sanitized filename label."
-        },
-        "detectedType": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
-          "description": "Immutable initial clothing type detected by Gemini."
-        },
-        "detectedColorName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40,
-          "description": "Immutable initial color name detected by Gemini."
-        },
-        "clothingType": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
-          "description": "Active clothing type label (may be corrected by user)."
-        },
-        "colorName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40,
-          "description": "Active color name (may be corrected by user)."
-        },
-        "colorHex": {
-          "type": "string",
-          "pattern": "^#[0-9A-Fa-f]{6}$",
-          "minLength": 7,
-          "maxLength": 7,
-          "description": "Normalized 6-digit hex color swatch."
-        },
-        "pattern": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40,
-          "description": "Garment pattern label."
-        },
-        "season": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32,
-          "description": "Season suitability label."
-        },
-        "materialHint": {
-          "type": "string",
-          "maxLength": 80,
-          "description": "Visual weave/texture hint."
-        },
-        "styleNotes": {
-          "type": "string",
-          "maxLength": 240,
-          "description": "Short silhouette/style note."
-        },
-        "userCorrected": {
-          "type": "boolean",
-          "description": "True once the owner saves manual tag edits."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when last updated."
-        }
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detectedType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "detectedColorName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "clothingType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "colorName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "colorHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "minLength": 7, "maxLength": 7 },
+        "pattern": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "season": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "materialHint": { "type": "string", "maxLength": 80 },
+        "styleNotes": { "type": "string", "maxLength": 240 },
+        "userCorrected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "ownerId",
-        "fileName",
-        "detectedType",
-        "detectedColorName",
-        "clothingType",
-        "colorName",
-        "colorHex",
-        "pattern",
-        "season",
-        "materialHint",
-        "styleNotes",
-        "userCorrected",
-        "createdAt",
-        "updatedAt"
+        "ownerId", "fileName", "detectedType", "detectedColorName",
+        "clothingType", "colorName", "colorHex", "pattern", "season",
+        "materialHint", "styleNotes", "userCorrected", "createdAt", "updatedAt"
       ]
+    },
+    "Battle": {
+      "title": "Battle",
+      "description": "Fashion Battle competition managed exclusively by administrators and backend.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "theme": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["upcoming", "live", "ending_soon", "ended", "completed"] },
+        "entryAId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "entryBId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "votesA": { "type": "integer", "minimum": 0 },
+        "votesB": { "type": "integer", "minimum": 0 },
+        "totalVotes": { "type": "integer", "minimum": 0 },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "theme", "category", "status", "entryAId", "entryBId", "votesA", "votesB", "totalVotes", "startTime", "endTime", "updatedAt"]
+    },
+    "BattleEntry": {
+      "title": "BattleEntry",
+      "description": "User outfit submission awaiting admin approval before public display.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "theme": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending_approval", "approved", "rejected", "removed"] },
+        "votesReceived": { "type": "integer", "minimum": 0 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "title", "description", "category", "theme", "status", "votesReceived", "createdAt", "updatedAt"]
+    },
+    "BattleVote": {
+      "title": "BattleVote",
+      "description": "Immutable single-vote record keyed by battleId_voterId.",
+      "type": "object",
+      "properties": {
+        "battleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "side": { "type": "string", "enum": ["A", "B"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["battleId", "voterId", "side", "createdAt"]
+    },
+    "BattleResult": {
+      "title": "BattleResult",
+      "description": "Immutable finalized battle result record.",
+      "type": "object",
+      "properties": {
+        "battleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "winnerSide": { "type": "string", "enum": ["A", "B", "tie"] },
+        "winnerUserId": { "type": "string", "maxLength": 128 },
+        "votesA": { "type": "integer", "minimum": 0 },
+        "votesB": { "type": "integer", "minimum": 0 },
+        "finalizedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["battleId", "winnerSide", "votesA", "votesB", "finalizedAt"]
+    },
+    "UserReward": {
+      "title": "UserReward",
+      "description": "Trusted backend-issued badge, points, and coupon rewards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "battleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "badge": { "type": "string", "enum": ["Fashion Champion", "Weekly Winner", "Battle Finalist", "Style Contender"] },
+        "points": { "type": "integer", "minimum": 0 },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "battleId", "badge", "points", "issuedAt"]
+    },
+    "SwapListing": {
+      "title": "SwapListing",
+      "description": "User garment listed for exchange in the Fashion Swap Zone.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "size": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "condition": { "type": "string", "enum": ["New", "Like New", "Used"] },
+        "status": { "type": "string", "enum": ["pending_approval", "available", "reserved", "swapped", "rejected", "removed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "description", "brand", "category", "size", "condition", "status", "createdAt", "updatedAt"]
+    },
+    "SwapRequest": {
+      "title": "SwapRequest",
+      "description": "Swap offer between two members referencing two distinct listings.",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetOwnerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetListingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "offeredListingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "countered", "accepted", "rejected", "cancelled", "expired", "in_progress", "completed", "disputed"] },
+        "cashDiffCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterId", "targetOwnerId", "targetListingId", "offeredListingId", "status", "cashDiffCents", "createdAt", "updatedAt"]
+    },
+    "SwapMessage": {
+      "title": "SwapMessage",
+      "description": "Private chat message visible solely to the two swap participants and admins.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participantIds": { "type": "array", "items": { "type": "string" } },
+        "kind": { "type": "string", "enum": ["text", "counter_offer", "status_update"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "senderId", "participantIds", "kind", "body", "createdAt"]
+    },
+    "SwapTransaction": {
+      "title": "SwapTransaction",
+      "description": "Multi-stage swap fulfillment record requiring dual-party receipt confirmation.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userAId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userBId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stage": { "type": "string", "enum": ["request_accepted", "shipping_submitted", "items_dispatched", "delivery_confirmed", "completed", "disputed"] },
+        "confirmedReceiptA": { "type": "boolean" },
+        "confirmedReceiptB": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userAId", "userBId", "stage", "confirmedReceiptA", "confirmedReceiptB", "updatedAt"]
+    },
+    "SwapReview": {
+      "title": "SwapReview",
+      "description": "Verified rating and review submitted after a completed swap transaction.",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "revieweeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "rating": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "comment": { "type": "string", "minLength": 6, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionId", "reviewerId", "revieweeId", "rating", "comment", "createdAt"]
+    },
+    "CommunityNotification": {
+      "title": "CommunityNotification",
+      "description": "Private user-scoped notification for Battle and Swap activity.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "module": { "type": "string", "enum": ["battle", "swap"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "module", "title", "message", "read", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Moderation report submitted by a user and resolved only by admins.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "module": { "type": "string", "enum": ["battle", "swap"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 6, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "dismissed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "module", "targetId", "reason", "status", "createdAt"]
     }
   },
   "firestore": {
-    "/test/connection": {
-      "schema": { "$ref": "#/entities/ConnectionProbe" },
-      "description": "Read-only startup connection probe."
-    },
-    "/admins/{adminId}": {
-      "schema": { "$ref": "#/entities/AdminAccount" },
-      "description": "Trusted admin allowlist documents; client writes denied."
-    },
-    "/users/{userId}/aiConsents/{consentId}": {
-      "schema": { "$ref": "#/entities/AiConsent" },
-      "description": "Owner-scoped explicit AI photo processing consents."
-    },
-    "/users/{userId}/wardrobeItems/{itemId}": {
-      "schema": { "$ref": "#/entities/WardrobeItem" },
-      "description": "Owner-scoped wardrobe auto-tag metadata and user corrections."
-    }
+    "/test/connection": { "schema": { "$ref": "#/entities/ConnectionProbe" }, "description": "Read-only startup connection probe." },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminAccount" }, "description": "Trusted admin allowlist; client writes denied." },
+    "/users/{userId}/aiConsents/{consentId}": { "schema": { "$ref": "#/entities/AiConsent" }, "description": "Owner-scoped AI photo processing consents." },
+    "/users/{userId}/wardrobeItems/{itemId}": { "schema": { "$ref": "#/entities/WardrobeItem" }, "description": "Owner-scoped wardrobe auto-tag metadata." },
+    "/battles/{battleId}": { "schema": { "$ref": "#/entities/Battle" }, "description": "Public read battles; admin/backend writes only." },
+    "/battleEntries/{entryId}": { "schema": { "$ref": "#/entities/BattleEntry" }, "description": "Approved entries public; creator creates pending; admin moderates." },
+    "/battleVotes/{voteId}": { "schema": { "$ref": "#/entities/BattleVote" }, "description": "Immutable votes managed server-side." },
+    "/battleResults/{resultId}": { "schema": { "$ref": "#/entities/BattleResult" }, "description": "Immutable finalized battle results." },
+    "/userRewards/{rewardId}": { "schema": { "$ref": "#/entities/UserReward" }, "description": "Owner/admin readable rewards; backend/admin writes only." },
+    "/swapListings/{listingId}": { "schema": { "$ref": "#/entities/SwapListing" }, "description": "Available listings public; owner manages own non-reserved items." },
+    "/swapRequests/{requestId}": { "schema": { "$ref": "#/entities/SwapRequest" }, "description": "Participant-only swap requests." },
+    "/swapMessages/{messageId}": { "schema": { "$ref": "#/entities/SwapMessage" }, "description": "Participant-only private swap chat messages." },
+    "/swapTransactions/{txId}": { "schema": { "$ref": "#/entities/SwapTransaction" }, "description": "Participant-only multi-stage swap transactions." },
+    "/swapReviews/{reviewId}": { "schema": { "$ref": "#/entities/SwapReview" }, "description": "Public read verified swap reviews; immutable after create." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/CommunityNotification" }, "description": "User-scoped notifications; owner may only mark read." },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/CommunityReport" }, "description": "Users create open reports; only admins read/resolve." }
   }
 }
